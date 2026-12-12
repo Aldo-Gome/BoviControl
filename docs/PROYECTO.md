@@ -10,11 +10,18 @@ El proyecto reutiliza conocimiento del dominio de AgroGestor como referencia. La
 
 ## Estado al 12 de diciembre de 2026
 
-Instalación basal completada con PHP 8.4.28, Laravel 13.46.0 y MySQL 9.6.0. Las etapas 2.1–2.12 están en el Word. La siguiente entrega es acceso y auditoría, todavía sin iniciar.
+Instalación basal y acceso SSR con auditoría completados con PHP 8.4.28, Laravel 13.46.0 y MySQL 9.6.0. Las etapas 2.1–2.12 están en el Word. El siguiente módulo es hato y lotes.
+
+### Acceso y auditoría
+
+- La conexión local usa `bovicontrol_ensayo`. PHPUnit usa `bovicontrol_testing`. Ambos se crearon vacíos en MySQL local y recibieron las siete migraciones, tres roles y cinco unidades. Sesiones y caché de archivo, cola síncrona. Las credenciales quedan en el `.env` ignorado por Git.
+- Ejecutar una sola vez `php artisan bovicontrol:crear-admin` en una terminal interactiva tras verificar el destino. El comando solicita nombre, usuario, correo y contraseña oculta con confirmación (mínimo 12 caracteres, máximo 72 bytes). La cuenta real queda pendiente de alta por el propietario. Con `php artisan serve`, abrir `/` para iniciar sesión y gestionar las demás cuentas desde «Usuarios y auditoría».
+- El acceso valida cuenta y rol, limita el ingreso a seis intentos por minuto por IP y regenera la sesión. Cambiar estado o rol rota el token de la cuenta y revoca las sesiones al siguiente acceso, incluso tras reactivarla. El último administrador activo está protegido. Auditoría de altas, ingresos, fallos, salidas, revocaciones y cambios con UUID y sin credenciales. La vista administrativa muestra los 20 eventos más recientes en hora local.
+- Pint aplicado. PHPUnit pasó 10 pruebas con 108 aserciones, incluidas alta inicial única, CSRF, intentos fallidos, permisos de administrador y operador, cambios auditados, protección del último administrador, sesiones revocadas y cuentas o roles inactivos. Al terminar se verificaron cero usuarios y cero auditorías en ambos esquemas.
 
 ### Validación de migraciones
 
-- En MySQL temporal (`127.0.0.1:34391`) se verificaron el directorio aislado, el esquema vacío `bovicontrol_migrations_test` y la sesión de Laravel en UTC. La instancia se cerró y se eliminó al finalizar. Se usaron variables de proceso. El `.env` local sigue en SQLite.
+- En MySQL temporal (`127.0.0.1:34391`) se verificaron el directorio aislado, el esquema vacío `bovicontrol_migrations_test` y la sesión de Laravel en UTC. La instancia se cerró y se eliminó al finalizar.
 - `php -l` pasó en las siete migraciones, ambos seeders y la configuración de base de datos. `php artisan migrate` instaló las siete. `migrate:status` mostró las siete en el lote 1 y el segundo `migrate` devolvió `Nothing to migrate`.
 - Los nombres y el orden de las 317 columnas de las 27 tablas del SQL coinciden con el diccionario físico del Word (§2.8). Se cargó el SQL corregido en `bc_baseline` cambiando solo el nombre del esquema en memoria. Los 27 resultados de `SHOW CREATE TABLE` coincidieron con Artisan, excluyendo el contador AUTO_INCREMENT. Se confirmaron 27 tablas InnoDB, 27 PK, 90 FK, 50 CHECK activos, 132 índices secundarios y tres columnas generadas STORED. Laravel agregó únicamente `migrations`.
 - Dos ejecuciones de `php artisan db:seed --class=BoviControlCatalogosSeeder` y una de `php artisan db:seed` conservaron en cada pasada los tres códigos de rol y las cinco unidades (G, KG, L, ML, UND), sin duplicados y con cero usuarios.
@@ -22,7 +29,7 @@ Instalación basal completada con PHP 8.4.28, Laravel 13.46.0 y MySQL 9.6.0. Las
 
 ### Referencia de Workbench
 
-La comparación anterior con Workbench confirmó 679 elementos de metadatos coincidentes. En esta ejecución se validó la equivalencia con el SQL basal del repositorio. La consulta directa devolvió `ERROR 2003 (HY000): Can't connect to MySQL server on 'localhost:3306' (10013)` en el entorno restringido y, con conexión habilitada, `ERROR 1045 (28000): Access denied for user 'root'@'localhost' (using password: NO)`. Para renovar esa comparación, usar una sesión autorizada de solo lectura y contrastar los 27 `SHOW CREATE TABLE` de `bovicontrol_db` con una instalación de ensayo según [Base de datos](BASE_DE_DATOS.md). La referencia quedó intacta.
+La primera comparación con Workbench confirmó 679 elementos de metadatos coincidentes. El bloqueo de conexión de la entrega basal (errores 2003 y 1045) quedó resuelto con las credenciales locales. Las 27 definiciones de `SHOW CREATE TABLE` de `bovicontrol_db` se consultaron en solo lectura y coincidieron con ambos esquemas nuevos, excluyendo los contadores AUTO_INCREMENT.
 
 ## Entorno y convenciones
 
