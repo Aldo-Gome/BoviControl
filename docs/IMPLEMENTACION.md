@@ -10,9 +10,13 @@ Para reproducir la instalación, configurar la conexión local con credenciales 
 
 Se implementaron el alta inicial por Artisan, acceso Blade, administración de usuarios por rol, revocación de sesiones y auditoría. Ver [entorno, alta y pruebas](PROYECTO.md). Para repetir `php vendor/bin/phpunit`, preparar primero `bovicontrol_testing` con las migraciones y catálogos. Las pruebas revierten sus datos.
 
-## Tarea vigente · hato y lotes
+## Completada · catálogos y registro de animales
 
-Comenzar por los catálogos de hato y el registro de animales según el diccionario físico. Delimitar el primer punto de commit antes de avanzar a potreros, traslados e historial. Aplicar Policies, validación y auditoría, y verificar los casos del Word correspondientes.
+Se implementaron los tres catálogos, el alta con progenitores opcionales y la consulta del hato. La suite pasó con 17 pruebas, incluido V02. Ver [alcance, permisos y resultados](PROYECTO.md).
+
+## Tarea vigente · potreros y lotes
+
+Implementar lotes, cupos, ingreso y traslado de animales con historial de ubicación. Comprobar V04 con dos ingresos que compiten por el último cupo y dos intentos de abrir intervalos para un mismo animal. Aplicar bloqueos transaccionales y auditoría. Coordinar la baja administrativa del animal con el cierre de su ubicación y exigir motivo. La venta corresponde a facturación.
 
 ## Orden posterior
 

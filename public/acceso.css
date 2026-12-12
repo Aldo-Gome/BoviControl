@@ -1,3 +1,13 @@
+.acciones { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin: 16px 0 }
+.acciones input { width: auto; min-width: 0; flex: 1; margin: 0 }
+.acciones strong { overflow-wrap: anywhere }
+.acciones button { margin-left: auto }
+.ficha { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 12px 0 }
+.ficha dt { font-size: 14px; color: #506843 }
+.ficha dd { margin: 0; overflow-wrap: anywhere }
+.animal { padding: 16px 0; border-bottom: 1px solid #dee5df; overflow-wrap: anywhere }
+.animal summary { padding: 8px 0 }
+.animal summary span { font-weight: 400 }
 * { box-sizing: border-box }
 body { margin: 0; background: #f2f5ef; color: #183d32; font: 16px/1.5 system-ui, sans-serif }
 header { background: #103c30; padding: 18px max(5%, (100% - 1000px)/2); display: flex; align-items: center; justify-content: space-between }
