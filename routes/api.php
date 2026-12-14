@@ -26,6 +26,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/', 'store')->name('leche.store');
         Route::put('/{entrega}', 'update')->whereNumber('entrega')->name('leche.update');
         Route::post('/{entrega}/confirmar', 'confirmar')->whereNumber('entrega')->name('leche.confirmar');
+        Route::post('/{entrega}/anular', 'anular')->whereNumber('entrega')
+            ->can('administrar', EntregaLeche::class)->name('leche.anular');
     });
 
     Route::middleware('api.privada')->can('operar', Bitacora::class)->controller(BitacoraController::class)->group(function () {

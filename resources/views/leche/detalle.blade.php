@@ -22,6 +22,23 @@
                 @endif
             </div>
         @endif
+        @if($entrega->estado === 'ANULADA')
+            <p>Anulada el {{ \Carbon\CarbonImmutable::parse($entrega->anulado_at, 'UTC')->setTimezone(config('bovicontrol.zona', 'America/Tegucigalpa'))->format('d/m/Y H:i:s') }} (hora de la finca).</p>
+            <p>Motivo de anulación: {{ $entrega->motivo_anulacion }}</p>
+        @endif
+        @can('administrar', App\Models\EntregaLeche::class)
+            @if($entrega->estado === 'CONFIRMADA')
+                <details @if($errors->has('motivo')) open @endif>
+                    <summary>Anular entrega confirmada</summary>
+                    <p>Se conservarán los detalles originales y solo procede si no tiene litros facturados.</p>
+                    <form method="post" class="acciones" action="{{ route('leche.anular', $entrega) }}">
+                        @csrf
+                        <label>Motivo de anulación<input name="motivo" required maxlength="255" value="{{ old('motivo') }}"></label>
+                        <button>Anular entrega</button>
+                    </form>
+                </details>
+            @endif
+        @endcan
     </section>
     <section>
         <h2>Detalles por vaca</h2>

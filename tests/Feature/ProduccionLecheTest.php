@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Rol;
 use App\Models\User;
 use App\Services\Auditoria;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -90,6 +91,7 @@ class ProduccionLecheTest extends TestCase
 
     private function ingresar(string $rol = 'operador', bool $api = true): User
     {
+        Auth::forgetGuards();
         $clave = Str::random(24);
         $actor = User::factory()->create([
             'rol_id' => Rol::where('codigo', $rol)->sole()->id,
@@ -99,6 +101,7 @@ class ProduccionLecheTest extends TestCase
         if ($api) {
             $this->withToken($this->postJson('/api/v1/login', $credenciales)->assertOk()->json('data.token'));
         } else {
+            $this->flushHeaders();
             $this->post('/login', $credenciales)->assertRedirect('/inicio');
         }
 
@@ -372,5 +375,129 @@ class ProduccionLecheTest extends TestCase
         $fila = DB::table('entregas_leche')->where('id', $id)->sole();
         $this->assertSame('BORRADOR', $fila->estado);
         $this->assertNull($fila->clave_confirmacion);
+    }
+
+    public function test_anulacion_y_v08_entrega_facturada_en_blade_y_api(): void
+    {
+        $operador = $this->ingresar('operador', true);
+        $borrador = $this->postJson(self::API, [
+            'fecha' => '2026-12-13',
+            'lote_id' => $this->loteA,
+            'turno' => 'AM',
+            'detalles' => [['animal_id' => $this->vaca1, 'litros_producidos' => '14.000000']],
+        ])->assertCreated()->json('data.id');
+
+        // Operador no puede anular
+        $this->postJson(self::API."/$borrador/anular", ['motivo' => 'Intento'])->assertForbidden();
+
+        // Confirmar borrador como operador
+        $this->postJson(self::API."/$borrador/confirmar", ['clave_confirmacion' => (string) Str::uuid()])->assertOk();
+
+        // Borrador separado para probar rechazo de anulación sobre borrador
+        $borrador2 = $this->postJson(self::API, [
+            'fecha' => '2026-12-13',
+            'lote_id' => $this->loteB,
+            'turno' => 'PM',
+            'detalles' => [['animal_id' => $this->vaca1, 'litros_producidos' => '6.000000']],
+        ])->assertCreated()->json('data.id');
+
+        $admin = $this->ingresar('administrador', true);
+        $this->postJson(self::API."/$borrador2/anular", ['motivo' => 'Borrador'])->assertStatus(409);
+        $this->postJson(self::API."/$borrador/anular", [])->assertStatus(422);
+
+        // V08: entrega con línea aplicada (facturada) -> 409
+        $lId = DB::table('unidades_medida')->where('codigo', 'L')->sole()->id;
+        $cliente = DB::table('clientes')->insertGetId(['nombre' => 'Comprador']);
+        $serie = DB::table('series_facturacion')->insertGetId(['prefijo' => 'FAC']);
+        $producto = DB::table('productos')->insertGetId([
+            'codigo' => 'LCH-A', 'nombre' => 'Leche', 'tipo' => 'LECHE', 'unidad_medida_id' => $lId, 'precio' => '20.0000',
+        ]);
+        $factura = DB::table('facturas')->insertGetId([
+            'serie_facturacion_id' => $serie, 'cliente_id' => $cliente, 'created_by' => $admin->id,
+        ]);
+        $detalleFactura = DB::table('detalles_facturas')->insertGetId([
+            'factura_id' => $factura, 'producto_id' => $producto, 'tipo' => 'LECHE', 'unidad_medida_id' => $lId,
+            'entrega_leche_id' => $borrador, 'descripcion' => 'Leche', 'cantidad' => '5.000000',
+            'precio_unitario' => '20.0000', 'subtotal' => '100.00', 'total' => '100.00', 'aplicado' => 1,
+        ]);
+
+        $this->postJson(self::API."/$borrador/anular", ['motivo' => 'Ya facturada'])->assertStatus(409);
+
+        // Al pasar la línea de factura a aplicado = 0 (no aplicada), ya se puede anular
+        DB::table('detalles_facturas')->where('id', $detalleFactura)->update(['aplicado' => 0]);
+        $this->postJson(self::API."/$borrador/anular", ['motivo' => 'Error de captura'])
+            ->assertOk()
+            ->assertJsonPath('data.estado', 'ANULADA')
+            ->assertJsonPath('data.anulado_by', $admin->id)
+            ->assertJsonPath('data.motivo_anulacion', 'Error de captura')
+            ->assertJsonCount(1, 'data.detalles');
+
+        // Doble anulación -> 409
+        $this->postJson(self::API."/$borrador/anular", ['motivo' => 'Repetida'])->assertStatus(409);
+
+        // Se libera (lote_id, fecha, turno, vigente) para registrar otra entrega
+        $this->postJson(self::API, [
+            'fecha' => '2026-12-13',
+            'lote_id' => $this->loteA,
+            'turno' => 'AM',
+            'detalles' => [['animal_id' => $this->vaca1, 'litros_producidos' => '13.000000']],
+        ])->assertCreated();
+    }
+
+    public function test_anulacion_en_blade(): void
+    {
+        $this->ingresar('operador', false);
+        $this->post('/produccion-leche', [
+            'fecha' => '2026-12-13',
+            'lote_id' => $this->loteA,
+            'turno' => 'AM',
+            'detalles' => [['animal_id' => $this->vaca1, 'litros_producidos' => '10.000000']],
+        ])->assertRedirect();
+
+        $id = DB::table('entregas_leche')->value('id');
+        $this->post("/produccion-leche/$id/confirmar", [
+            'clave_confirmacion' => (string) Str::uuid(),
+        ])->assertRedirect("/produccion-leche/$id");
+
+        // Operador no puede anular
+        $this->post("/produccion-leche/$id/anular", ['motivo' => 'Sin permiso'])->assertForbidden();
+        $this->post('/logout')->assertRedirect('/');
+
+        $this->ingresar('administrador', false);
+        $this->post("/produccion-leche/$id/anular", ['motivo' => 'Anulada en web'])
+            ->assertRedirect("/produccion-leche/$id");
+        $this->get("/produccion-leche/$id")->assertOk()->assertSee('Anulada')->assertSee('Anulada en web');
+    }
+
+    public function test_fallo_de_auditoria_revierte_anulacion(): void
+    {
+        $this->ingresar('administrador', true);
+        $id = $this->postJson(self::API, [
+            'fecha' => '2026-12-13',
+            'lote_id' => $this->loteA,
+            'turno' => 'AM',
+            'detalles' => [['animal_id' => $this->vaca2, 'litros_producidos' => '9.5']],
+        ])->assertCreated()->json('data.id');
+
+        $this->postJson(self::API."/$id/confirmar", ['clave_confirmacion' => (string) Str::uuid()])->assertOk();
+
+        $this->instance(Auditoria::class, new class extends Auditoria
+        {
+            public function registrar(string $modulo, string $accion, ?User $actor, ?string $tabla, ?int $registro, ?array $antes, ?array $despues): void
+            {
+                if ($modulo === 'LECHE' && $accion === 'ANULAR') {
+                    throw new RuntimeException('Fallo simulado de auditoría.');
+                }
+                parent::registrar($modulo, $accion, $actor, $tabla, $registro, $antes, $despues);
+            }
+        });
+
+        $this->postJson(self::API."/$id/anular", ['motivo' => 'Rollback'])->assertStatus(500);
+
+        $fila = DB::table('entregas_leche')->where('id', $id)->sole();
+        $this->assertSame('CONFIRMADA', $fila->estado);
+        $this->assertNull($fila->anulado_at);
+        $this->assertNull($fila->anulado_by);
+        $this->assertNull($fila->motivo_anulacion);
     }
 }

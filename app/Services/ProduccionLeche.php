@@ -231,6 +231,47 @@ class ProduccionLeche
         }, 3);
     }
 
+    public function anular(User $actor, int $id, string $motivo): EntregaLeche
+    {
+        return DB::transaction(function () use ($actor, $id, $motivo) {
+            $this->autorizar($actor, 'administrar');
+            $entrega = EntregaLeche::lockForUpdate()->findOrFail($id);
+            if ($entrega->estado !== 'CONFIRMADA') {
+                $this->conflicto('estado', 'Solo se puede anular una entrega confirmada.');
+            }
+
+            $facturada = DB::table('detalles_facturas')
+                ->where('entrega_leche_id', $entrega->id)
+                ->where('tipo', 'LECHE')
+                ->where('aplicado', 1)
+                ->sharedLock()
+                ->exists();
+            if ($facturada) {
+                $this->conflicto('estado', 'No se puede anular una entrega que ya tiene litros facturados.');
+            }
+
+            $cambios = [
+                'estado' => 'ANULADA',
+                'anulado_at' => now('UTC')->format('Y-m-d H:i:s.u'),
+                'anulado_by' => $actor->id,
+                'motivo_anulacion' => $motivo,
+            ];
+            $entrega->forceFill($cambios + ['updated_by' => $actor->id])->save();
+
+            $this->auditoria->registrar(
+                'LECHE',
+                'ANULAR',
+                $actor,
+                'entregas_leche',
+                $entrega->id,
+                ['estado' => 'CONFIRMADA'],
+                $cambios
+            );
+
+            return $entrega->load('lote');
+        }, 3);
+    }
+
     private function normalizar(int $loteId, string $fecha, string $turno, array $detalles): array
     {
         $ids = array_values(array_unique(array_column($detalles, 'animal_id')));

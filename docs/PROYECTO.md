@@ -16,7 +16,15 @@ Se validaron la instalación basal (`8b61485`), el acceso web con auditoría (`0
 
 Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores separados y una sola implementación de las reglas de negocio. La web conserva sesiones y CSRF. La API usará Bearer bajo `/api/v1/`. Eloquent, Form Requests, Policies, consultas y servicios serán comunes. Blade y los API Resources determinarán la presentación.
 
-**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. Los reversos de bodega quedaron en `55d0183`. El primer avance de alimentación y sanidad quedó en `3c8f288` y su anulación en `c2409dd`. El primer avance de producción lechera queda listo para revisión. Sigue la anulación de producción lechera.
+**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. Los reversos de bodega quedaron en `55d0183`. El primer avance de alimentación y sanidad quedó en `3c8f288` y su anulación en `c2409dd`. El primer avance de producción lechera quedó en `a55020f`. La anulación de producción lechera queda lista para revisión. Sigue facturación académica.
+
+### Producción lechera · anulación
+
+- El administrador puede anular entregas confirmadas en Blade (`/produccion-leche/{entrega}/anular`) y API (`POST /api/v1/entregas-leche/{entrega}/anular`) indicando un motivo. El proceso conserva los detalles originales, registra `anulado_at` en UTC, `anulado_by`, `motivo_anulacion` y auditoría en la misma transacción.
+- Al pasar a `ANULADA`, la columna generada `vigente` pasa a `NULL` y libera la clave `(lote_id, fecha, turno, vigente)`. Si la entrega tiene al menos una línea `LECHE` aplicada (`aplicado = 1`) en `detalles_facturas`, se rechaza con `409` (completando V08). Las líneas en borrador (`aplicado = 0`) no impiden la anulación.
+- PHPUnit pasó 85 pruebas y 1387 aserciones en `bovicontrol_testing`, cubriendo V08 completo (entrega vacía, vaca duplicada en turno y entrega ya facturada para anular), permisos (`403` para operador), doble anulación (`409`), motivo inválido (`422`), liberación de `(lote_id, fecha, turno)` y reversión completa ante fallo simulado de auditoría.
+- Newman pasó 29 solicitudes y 72 aserciones en `--leche`, 72/204 en regresión, 33/92 en bodega y 42/111 en bitácoras, con 59 rutas API registradas y rollback confirmado.
+- Pendiente para el siguiente módulo: facturación académica de leche y ganado (V09–V12) y conciliación final (V13).
 
 ### Producción lechera · primer avance
 

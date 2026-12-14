@@ -1,6 +1,6 @@
 # Infraestructura REST y Sanctum
 
-Estado del 13 de diciembre de 2026. Implementación verificada hasta el primer avance de producción lechera. Las dos carreras de V04 se comprobaron en MySQL aislado. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
+Estado del 13 de diciembre de 2026. Implementación verificada hasta la anulación de producción lechera. Las dos carreras de V04 se comprobaron en MySQL aislado. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
 
 ## 4–5 · Infraestructura implementada
 
@@ -127,7 +127,7 @@ Además de 401, 403 y 429, se espera 404 para recursos ausentes, tipos desconoci
 
 ## 11 · Colección de Postman validada con Newman
 
-La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 58 rutas Laravel publicadas, doce carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
+La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 59 rutas Laravel publicadas, doce carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
 
 El flujo captura el Bearer en memoria, usa una segunda cuenta para revocaciones y comprueba que el token cerrado deja de funcionar. Incluye 200, 201, 204, 401, 403, 404, 409, 422 y 429. Los siete intentos de login se ejecutan en orden dentro de la misma ventana. El límite de 60 solicitudes protegidas se verifica en PHPUnit. Agregar a cada módulo sus casos antes del cierre. Ver [resultados y límites de la validación](PROYECTO.md).
 
@@ -217,6 +217,7 @@ Base `/api/v1/entregas-leche`. Administrador y operador pueden consultar, regist
 | GET `/entregas-leche/{entrega}` | 200 con ficha, producción, litros aplicados, disponibles y detalles por vaca. |
 | PUT `/entregas-leche/{entrega}` | 200. Sustituye cabecera y detalles del borrador. |
 | POST `/entregas-leche/{entrega}/confirmar` | 200. Recibe `clave_confirmacion` UUID y congela los detalles. |
+| POST `/entregas-leche/{entrega}/anular` | 200. Requiere administrador y `motivo` de hasta 255 caracteres. Conserva detalles y rechaza con 409 si hay litros facturados. |
 
 Enviar `fecha` (`AAAA-MM-DD`), `lote_id`, `turno` (`AM` o `PM`) y `detalles` con `animal_id` y `litros_producidos` decimal positivo de hasta seis decimales. El servidor evalúa la pertenencia al lote en `historial_lotes` (`[ingreso, salida)`) según los cortes configurados en `America/Tegucigalpa` (`AM` `05:00:00`, `PM` `15:00:00`). Solo se admiten vacas activas (`sexo = H`, `estado = ACTIVO`) con `fecha_nacimiento <= fecha` si se conoce.
 

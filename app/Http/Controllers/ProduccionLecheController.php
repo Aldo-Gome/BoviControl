@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\AnularEntregaLecheRequest;
 use App\Http\Requests\ConfirmarEntregaLecheRequest;
 use App\Http\Requests\EntregaLecheRequest;
 use App\Http\Requests\ListarEntregasLecheRequest;
@@ -75,5 +76,12 @@ class ProduccionLecheController extends Controller
         $this->leche->confirmar($request->user(), $entrega->id, $request->validated('clave_confirmacion'));
 
         return redirect()->route('leche.show', $entrega)->with('mensaje', 'Entrega de leche confirmada.');
+    }
+
+    public function anular(AnularEntregaLecheRequest $request, EntregaLeche $entrega): RedirectResponse
+    {
+        $this->leche->anular($request->user(), $entrega->id, $request->validated('motivo'));
+
+        return redirect()->route('leche.show', $entrega)->with('mensaje', 'Entrega de leche anulada.');
     }
 }

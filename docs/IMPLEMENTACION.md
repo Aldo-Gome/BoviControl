@@ -1,8 +1,8 @@
 # Plan de implementación
 
-## Tarea vigente · segundo avance de producción lechera (anulación)
+## Tarea vigente · facturación académica de leche y ganado
 
-Tras el cierre y commit del primer avance de producción lechera (15a), implementar la anulación de entregas confirmadas en Blade y API, exigiendo administrador, motivo y cero litros aplicados en `detalles_facturas`, completando así V08 antes de iniciar facturación.
+Tras el cierre y commit de la etapa 15b (anulación de producción lechera), iniciar el módulo de facturación académica en HNL (clientes, productos, métodos de pago, series, borradores, emisión, cobros, reversos y anulación) en Blade, API y Postman, cubriendo V09–V12 y manteniendo la trazabilidad de leche y ganado.
 
 Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas de aceptación y resultado esperado. Al terminar un avance, registrar resultados y pendientes y proponer un commit independiente para que el usuario lo realice. La revisión documental y las entregas parciales no equivalen al cierre del módulo.
 
@@ -21,6 +21,7 @@ Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas
 | 14a | Bitácoras y confirmaciones | Blade, API y Postman. Confirmación única y rollback de V06 comprobados. V07 aprobado |
 | 14b | Anulación de bitácoras | Validada en Blade, API y Postman. V06 completo con contrapartidas exactas y rollback. |
 | 15a | Producción lechera, primer avance | Borradores, consulta, disponibilidad derivada y confirmación en Blade, API y Postman. Falta anulación en 15b. |
+| 15b | Anulación de producción lechera | Validada en Blade, API y Postman. V08 completo con bloqueo de entregas facturadas y rollback. |
 
 ## Criterios de cierre por módulo
 

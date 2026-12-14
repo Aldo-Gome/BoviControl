@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Services\ProduccionLeche;
 use Brick\Math\BigDecimal;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -20,6 +21,9 @@ class EntregaLecheResource extends JsonResource
             'produccion' => (string) $produccion,
             'litros_aplicados' => (string) $aplicados,
             'litros_disponibles' => (string) $produccion->minus($aplicados)->toScale(6),
+            'anulado_at' => $this->when($this->estado === 'ANULADA', fn () => CarbonImmutable::parse($this->anulado_at, 'UTC')->toISOString()),
+            'anulado_by' => $this->when($this->estado === 'ANULADA', $this->anulado_by),
+            'motivo_anulacion' => $this->when($this->estado === 'ANULADA', $this->motivo_anulacion),
             'detalles' => $this->whenLoaded('detalle', fn () => $this->resource->getRelation('detalle')->map(
                 fn ($d) => [
                     'id' => $d->id,

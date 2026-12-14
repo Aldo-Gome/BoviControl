@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\AnularEntregaLecheRequest;
 use App\Http\Requests\ConfirmarEntregaLecheRequest;
 use App\Http\Requests\EntregaLecheRequest;
 use App\Http\Requests\ListarEntregasLecheRequest;
@@ -42,6 +43,11 @@ class ProduccionLecheController extends Controller
     public function confirmar(ConfirmarEntregaLecheRequest $request, EntregaLeche $entrega): EntregaLecheResource
     {
         return $this->recurso($this->leche->confirmar($request->user(), $entrega->id, $request->validated('clave_confirmacion')));
+    }
+
+    public function anular(AnularEntregaLecheRequest $request, EntregaLeche $entrega): EntregaLecheResource
+    {
+        return $this->recurso($this->leche->anular($request->user(), $entrega->id, $request->validated('motivo')));
     }
 
     private function recurso(EntregaLeche $entrega): EntregaLecheResource
