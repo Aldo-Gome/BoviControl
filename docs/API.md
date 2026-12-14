@@ -1,6 +1,6 @@
 # Infraestructura REST y Sanctum
 
-Estado del 12 de diciembre de 2026. Los pasos 4–5 están implementados. Los pasos 6–11 son el plan de trabajo pendiente. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
+Estado del 13 de diciembre de 2026. Los pasos 4–8 están implementados. Los pasos 9–11 siguen pendientes. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
 
 ## 4–5 · Infraestructura implementada
 
@@ -14,17 +14,17 @@ La única ruta API publicada es `GET /api/v1`. Es pública y devuelve HTTP 200 c
 | `app/Http/ApiExceptionRenderer.php` | Para `api/*` devuelve `message` y, en validación, `errors`, incluso sin Accept. Conserva las cabeceras HTTP pertinentes y oculta las trazas. Blade mantiene su comportamiento |
 | `tests/Feature/Api/V1/InfraestructuraTest.php` | Las rutas privadas y de límites se registran solo en la prueba. Se usan tokens reales creados en transacciones revertidas. Falta validar el ciclo con los endpoints de 9a |
 
-La tabla técnica de tokens está instalada únicamente en el entorno de pruebas. Ver [estado de la migración 08](BASE_DE_DATOS.md). Las guías originales de ISC305 no están en el repositorio. Sigue pendiente cotejar la evidencia académica exigida con las guías citadas en el Word.
+La tabla técnica de tokens está instalada en ensayo y pruebas. Ver [estado de la migración 08](BASE_DE_DATOS.md). Las guías originales de ISC305 no están en el repositorio. Sigue pendiente cotejar la evidencia académica exigida con las guías citadas en el Word.
 
 ## 6–8 · Autenticación, auditoría y revocación compartidas
 
 **Objetivo.** Mantener una sola regla de acceso para web y API, con credenciales independientes por canal.
 
-**Archivos previstos.** `app/Http/Controllers/SesionController.php`, `app/Http/Requests/LoginRequest.php`, `app/Services/Acceso.php`, `app/Services/Auditoria.php`, `app/Models/User.php`, middleware de acceso API, servicio de autenticación si conviene y pruebas de acceso y auditoría.
+**Integración actual.** `Autenticacion::ingresarWeb` devuelve User para iniciar la sesión Blade. `emitirToken` recibe los campos validados de LoginRequest y devuelve NewAccessToken. El controlador de 9a deberá seleccionar solo el token en claro, el vencimiento y los campos públicos del titular. `cerrarToken` recibe el usuario autenticado por Sanctum y elimina únicamente su token actual. La autenticación fallida lanza AuthenticationException, que se traduce a un error de formulario web o a HTTP 401 para API.
 
 **Dependencias.** Paso 5, Policies y gestión web de cuentas. Conservar las validaciones de contraseña y la protección del último administrador.
 
-**Secuencia prevista**
+**Reglas implementadas y cubiertas en `tests/Feature/AutenticacionTest.php`**
 
 1. Compartir validación de credenciales, comprobación de cuenta y rol, actualización de último acceso y eventos de ingreso. Reservar al canal web la regeneración de sesión y CSRF. Emitir el Bearer solo para API. Mantener mensajes genéricos en accesos fallidos y auditarlos fuera de la transacción fallida.
 2. Determinar el origen por contexto interno de ejecución. El servidor asigna WEB a Blade, API a rutas REST y SISTEMA a comandos y procesos internos. Sustituir la inferencia basada únicamente en `hasSession()`. Resolver actor, fecha, UUID, entidad, acción y cambios permitidos en servidor. Ignorar cualquier intento de imponerlos desde el cuerpo o las cabeceras.

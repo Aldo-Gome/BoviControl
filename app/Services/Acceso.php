@@ -35,9 +35,9 @@ class Acceso
         });
     }
 
-    public function actualizar(User $actor, User $usuario, array $datos): void
+    public function actualizar(User $actor, User $usuario, array $datos): User
     {
-        DB::transaction(function () use ($actor, $usuario, $datos) {
+        return DB::transaction(function () use ($actor, $usuario, $datos) {
             // Serializar cambios que puedan dejar al sistema sin administrador.
             $admin = Rol::where('codigo', 'administrador')->lockForUpdate()->sole();
             $this->autorizar($actor);
@@ -53,7 +53,7 @@ class Acceso
             $usuario->rol_id = $rol->id;
             $usuario->estado = $estado;
             if (! $usuario->isDirty(['rol_id', 'estado'])) {
-                return;
+                return $usuario;
             }
 
             foreach (['rol_id' => 'CAMBIO_ROL', 'estado' => $estado ? 'ACTIVAR' : 'DESACTIVAR'] as $campo => $accion) {
@@ -61,10 +61,35 @@ class Acceso
                     $this->registrar($accion, $actor, $usuario, [$campo => $usuario->getOriginal($campo)], [$campo => $usuario->$campo]);
                 }
             }
-            $usuario->updated_by = $actor->id;
-            $usuario->setRememberToken(Str::random(60));
-            $usuario->save();
+            $this->guardarYRevocar($usuario, $actor);
+
+            return $usuario;
         });
+    }
+
+    public function cambiarClave(User $actor, #[\SensitiveParameter] array $datos): User
+    {
+        return DB::transaction(function () use ($actor, $datos) {
+            $usuario = User::lockForUpdate()->findOrFail($actor->id);
+            Gate::forUser($usuario)->authorize('cambiarClave', $usuario);
+            if (! Hash::check($datos['current_password'], $usuario->password)) {
+                throw ValidationException::withMessages(['current_password' => 'La contraseña actual es incorrecta.']);
+            }
+
+            $usuario->password = Hash::make($datos['password']);
+            $this->guardarYRevocar($usuario, $usuario);
+            $this->registrar('CAMBIO_CLAVE', $usuario, $usuario);
+
+            return $usuario;
+        });
+    }
+
+    private function guardarYRevocar(User $usuario, User $actor): void
+    {
+        $usuario->updated_by = $actor->id;
+        $usuario->setRememberToken(Str::random(60));
+        $usuario->save();
+        $usuario->tokens()->delete();
     }
 
     private function autorizar(User $actor): void

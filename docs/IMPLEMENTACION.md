@@ -1,8 +1,8 @@
 # Plan de implementación
 
-## Tarea vigente · autenticación compartida, auditoría y revocación
+## Tarea vigente · 9a · endpoints de autenticación
 
-La decisión del 12 de diciembre de 2026 exige entregar cada módulo en Blade SSR y API REST. Las etapas 4–5 están verificadas. Tras la revisión del avance, seguir los pasos 6–8 del [plan detallado de API](API.md). No avanzar a potreros mientras falten los entregables anteriores.
+La decisión del 12 de diciembre de 2026 exige entregar cada módulo en Blade SSR y API REST. Las etapas 4–8 están verificadas a nivel de infraestructura y servicios. Tras revisar el avance, publicar `POST /api/v1/login`, `GET /api/v1/me` y `POST /api/v1/logout` según el [contrato 9a](API.md). Reutilizar Autenticacion, LoginRequest y el grupo privado. Sustituir los dobles de rutas de prueba por los endpoints publicados donde corresponda. No avanzar a potreros mientras falten los entregables anteriores.
 
 Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas de aceptación y resultado esperado. Al terminar un avance, registrar resultados y pendientes y proponer un commit independiente para que el usuario lo realice. La revisión documental y las entregas parciales no equivalen al cierre del módulo.
 
@@ -10,7 +10,7 @@ Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas
 | --- | --- | --- |
 | 1–3 | Revisar hato, probar en MySQL de pruebas y presentar resultados | Cumplido en `bb3f2b3`, ya registrado por el usuario. [Resultados](PROYECTO.md) |
 | 4–5 | Incorporar Sanctum y registrar `/api/v1/` | Cumplido en pruebas. Sanctum 4.5.0, migración 08, versión pública, contrato JSON y suite de 24 pruebas aprobada |
-| 6–8 | Compartir autenticación, corregir origen y revocar tokens | Probar los tres canales, expiración y revocación por desactivación, cambio de rol o contraseña |
+| 6–8 | Compartir autenticación, corregir origen y revocar tokens | Validado con rutas temporales y 34 pruebas de la suite. [Resultados y alcance](PROYECTO.md) |
 | 9a | Publicar login, perfil y logout | Probar Bearer real, errores, límites y V03 en lo aplicable |
 | 9b | Usuarios y roles | Verificar paridad con permisos web, protección del último administrador y V03 completo |
 | 10 | Completar CRUD de animales y catálogos en ambos canales | Validar trazabilidad, edición de genealogía sin ciclos, búsqueda, filtros y paginación |

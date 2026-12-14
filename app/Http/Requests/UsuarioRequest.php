@@ -13,8 +13,13 @@ class UsuarioRequest extends FormRequest
             'name' => ['required', 'string', 'max:120'],
             'username' => ['required', 'alpha_dash:ascii', 'max:50', 'unique:users'],
             'email' => ['required', 'email', 'max:255', 'unique:users'],
-            'password' => ['bail', 'required', 'string', 'min:12', 'confirmed', self::limiteBcrypt()],
+            'password' => self::claveNueva(),
         ];
+    }
+
+    public static function claveNueva(): array
+    {
+        return ['bail', 'required', 'string', 'min:12', 'confirmed', self::limiteBcrypt()];
     }
 
     public static function limiteBcrypt(): \Closure

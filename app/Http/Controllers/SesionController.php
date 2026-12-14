@@ -3,35 +3,25 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\LoginRequest;
-use App\Models\User;
 use App\Services\Acceso;
+use App\Services\Autenticacion;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class SesionController extends Controller
 {
-    public function entrar(LoginRequest $request, Acceso $acceso): RedirectResponse
+    public function entrar(LoginRequest $request, Autenticacion $autenticacion): RedirectResponse
     {
-        if (! Auth::attemptWhen($request->validated(), fn (User $user) => $user->habilitado())) {
-            $acceso->registrar('LOGIN_FALLIDO', null);
+        try {
+            $user = $autenticacion->ingresarWeb($request->validated());
+        } catch (AuthenticationException) {
             throw ValidationException::withMessages(['username' => 'No se pudo iniciar sesión. Verifica tus datos o consulta al administrador.']);
         }
 
-        $user = $request->user();
-        try {
-            DB::transaction(function () use ($user, $acceso) {
-                $user->ultimo_acceso_at = now();
-                $user->save();
-                $acceso->registrar('LOGIN', $user, $user);
-            });
-        } catch (\Throwable $error) {
-            Auth::logoutCurrentDevice();
-            $request->session()->invalidate();
-            throw $error;
-        }
+        Auth::guard('web')->login($user);
         $request->session()->regenerate();
         $request->session()->put('firma_acceso', $user->firmaAcceso());
 

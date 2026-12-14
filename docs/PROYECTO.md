@@ -8,7 +8,7 @@ El alcance funcional cubre seis módulos: Hato y animales, Potreros y lotes, Bod
 
 El proyecto reutiliza conocimiento del dominio de AgroGestor como referencia. Las reglas aprobadas y las nuevas implementaciones pertenecen a BoviControl.
 
-## Estado al 12 de diciembre de 2026
+## Estado al 13 de diciembre de 2026
 
 Se validaron la instalación basal (`8b61485`), el acceso web con auditoría (`06535c1`) y los catálogos y el registro web del hato (`bb3f2b3`) con PHP 8.4.28, Laravel 13.46.0 y MySQL 9.6.0. Las etapas 2.1–2.12 están en el Word.
 
@@ -16,7 +16,14 @@ Se validaron la instalación basal (`8b61485`), el acceso web con auditoría (`0
 
 Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores separados y una sola implementación de las reglas de negocio. La web conserva sesiones y CSRF. La API usará Bearer bajo `/api/v1/`. Eloquent, Form Requests, Policies, consultas y servicios serán comunes. Blade y los API Resources determinarán la presentación.
 
-**Punto de revisión actual.** Infraestructura REST y Sanctum validada en pruebas. El siguiente avance incluye autenticación compartida, auditoría WEB, API y SISTEMA y revocación efectiva de tokens según el [plan de API](API.md). El servicio de auditoría actual distingue WEB y SISTEMA según la sesión. La revocación por cambios de acceso aún solo cubre sesiones web.
+**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`. Autenticación compartida, auditoría multicanal y revocación validadas a nivel de servicios. El siguiente avance es 9a del [plan de API](API.md). La única ruta de API publicada sigue siendo `GET /api/v1`.
+
+### Autenticación, auditoría y revocación · etapas 6–8
+
+- La web ya utiliza Autenticacion. Las rutas de prueba ejercitan emisión y cierre individual de tokens. El servicio Acceso revoca tokens y rota la firma de sesión al cambiar rol, estado o contraseña. La operación de cambio de clave exige la contraseña actual del titular y confirmación de la nueva. Su interfaz queda para 9b.
+- Se verificó el destino local, se revisaron el estado y el SQL simulado y se aplicó únicamente la migración 08 en `bovicontrol_ensayo` para permitir la revocación desde Blade. Las pruebas se ejecutaron exclusivamente en `bovicontrol_testing`.
+- El 13 de diciembre PHPUnit pasó 34 pruebas con 507 aserciones. Se comprobaron los tres orígenes, intentos de suplantar datos de auditoría, expiración, cierre individual, revocación por cada causa, conservación de tokens ajenos y reversión ante fallos de auditoría. Se intercaló una desactivación y reactivación entre la lectura y el bloqueo en una misma conexión. Queda por comprobar la concurrencia con conexiones independientes.
+- Antes y después de la suite se observaron ocho migraciones, tres roles, cinco unidades y cero usuarios, tokens, auditorías y registros del hato. No se modificaron las referencias ni las migraciones existentes.
 
 Los avances web existentes permanecen válidos. Para cerrar acceso y hato con los [criterios nuevos](IMPLEMENTACION.md) faltan los endpoints, el CRUD pendiente de animales y catálogos, las pruebas de ambos canales y la colección. Potreros y lotes esperan ese cierre.
 
