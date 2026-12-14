@@ -1,8 +1,8 @@
 # Plan de implementación
 
-## Tarea vigente · segundo avance de bodega
+## Tarea vigente · primer avance de alimentación y sanidad
 
-Tras la revisión y el commit del usuario, implementar reversos de apertura, compra y ajuste en Blade y API. Invertir el sentido y copiar insumo, cantidad y costo del asiento original. Exigir motivo, permitir un reverso por asiento y rechazar un saldo negativo. Conservar original y contrapartida, validar auditoría y conciliación, y ampliar Postman. Los reversos de consumos se harán desde sus bitácoras cuando se implemente alimentación y sanidad.
+Tras la revisión y el commit del usuario de la etapa 13b, delimitar el primer avance de alimentación y sanidad con el diseño integral. Presentar el alcance en Blade, API y Postman y las pruebas de V06 y V07 correspondientes. Coordinar las futuras confirmaciones y anulaciones con el libro de bodega, los bloqueos por insumo y el historial de ubicación.
 
 Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas de aceptación y resultado esperado. Al terminar un avance, registrar resultados y pendientes y proponer un commit independiente para que el usuario lo realice. La revisión documental y las entregas parciales no equivalen al cierre del módulo.
 
@@ -17,7 +17,7 @@ Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas
 | 11 | Consolidar la colección inicial de Postman | Validada con Newman en importación limpia y con cliente independiente. 58 solicitudes, 169 aserciones y rollback confirmado. [Resultados](PROYECTO.md) |
 | 12 | Potreros y lotes | Verificado en Blade, API y Postman. Los dos escenarios concurrentes de V04 pasaron en una instancia temporal de MySQL. |
 | 13a | Bodega e insumos, primer avance | Catálogos, ficha, apertura, compras, ajustes y libro verificados en Blade y API. V05 aprobado |
-| 13b | Reversos de bodega | Pendiente. Cerrar bodega antes de comenzar alimentación y sanidad |
+| 13b | Reversos de bodega | Validado en Blade, API y Postman. Se conservan originales, contrapartidas y conciliación del saldo. |
 
 ## Criterios de cierre por módulo
 

@@ -1,6 +1,6 @@
 # Infraestructura REST y Sanctum
 
-Estado del 13 de diciembre de 2026. Implementación verificada hasta el primer avance de bodega. Las dos carreras de V04 se comprobaron en MySQL aislado. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
+Estado del 13 de diciembre de 2026. Implementación verificada hasta los reversos de bodega. Las dos carreras de V04 se comprobaron en MySQL aislado. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
 
 ## 4–5 · Infraestructura implementada
 
@@ -127,7 +127,7 @@ Además de 401, 403 y 429, se espera 404 para recursos ausentes, tipos desconoci
 
 ## 11 · Colección de Postman validada con Newman
 
-La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 42 rutas publicadas, diez carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
+La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 43 rutas publicadas, diez carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
 
 El flujo captura el Bearer en memoria, usa una segunda cuenta para revocaciones y comprueba que el token cerrado deja de funcionar. Incluye 200, 201, 204, 401, 403, 404, 409, 422 y 429. Los siete intentos de login se ejecutan en orden dentro de la misma ventana. El límite de 60 solicitudes protegidas se verifica en PHPUnit. Agregar a cada módulo sus casos antes del cierre. Ver [resultados y límites de la validación](PROYECTO.md).
 
@@ -169,3 +169,11 @@ Base `/api/v1/bodega`. Administrador y operador pueden consultar. Las escrituras
 Enviar magnitudes decimales como cadenas con punto decimal. Una apertura se admite como primer asiento. La unidad de stock puede cambiar hasta el primer asiento. El costo vigente de la ficha se copia al movimiento al registrarlo. Las claves repetidas reciben 409 y no duplican asientos. También se devuelve 409 cuando el saldo sería negativo, el insumo está inactivo o se intenta desactivarlo con existencias. La dimensión incompatible, el conteo fraccionario, el ajuste sin motivo y la conversión que pierde precisión devuelven 422.
 
 El flujo de Postman de bodega se ejecuta con `node postman/validar.cjs --bodega`. La guía incluye las rutas y cómo ejecutar en un entorno transaccional. [Instrucciones de Postman](../postman/README.md).
+
+## 13b · Reversos de bodega
+
+`POST /api/v1/bodega/insumos/{insumo}/movimientos/{movimiento}/reversos` requiere Bearer de administrador. Se envían `motivo` de hasta 500 caracteres y `clave_operacion` UUID. La API devuelve 201 con Location hacia el nuevo asiento. En `data`, el nuevo asiento lleva `origen: REVERSO`, `reversa_de_id` con el identificador original y `observacion` con el motivo.
+
+El reverso conserva el original, copia su cantidad y su costo, invierte el sentido y actualiza el saldo dentro de la misma transacción que la auditoría. Se admiten los orígenes APERTURA, COMPRA y AJUSTE de insumos activos. Los consumos de alimentación y sanidad se revertirán desde sus bitácoras.
+
+Devuelve 404 si el insumo no existe, está dado de baja o el asiento no pertenece al insumo. Devuelve 409 ante un asiento que ya tiene contrapartida, un origen no admitido, un insumo inactivo, una clave repetida o un saldo resultante fuera de rango. Los datos inválidos devuelven 422. El libro conserva ambos asientos para conciliación.

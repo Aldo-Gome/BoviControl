@@ -42,7 +42,7 @@ class Bodega
 
     public function libro(Insumo $insumo): LengthAwarePaginator
     {
-        return $insumo->movimientos()->orderByDesc('fecha')->orderByDesc('id')->paginate(15);
+        return $insumo->movimientos()->with('reverso:id,reversa_de_id')->orderByDesc('fecha')->orderByDesc('id')->paginate(15);
     }
 
     public function guardarCategoria(User $actor, array $datos, ?CategoriaInsumo $categoria = null): CategoriaInsumo
@@ -110,42 +110,82 @@ class Bodega
     {
         return DB::transaction(function () use ($actor, $insumo, $datos) {
             $this->autorizar($actor);
-            $actual = Insumo::lockForUpdate()->findOrFail($insumo->id);
-            if (! $actual->estado) {
-                $this->conflicto('insumo', 'El insumo está inactivo.');
-            }
+            $actual = $this->bloquearInsumoActivo($insumo);
             if ($datos['origen'] === 'APERTURA' && $actual->movimientos()->sharedLock()->first(['id'])) {
                 $this->conflicto('origen', 'La apertura solo se permite como primer asiento.');
             }
 
             $cantidad = $this->convertir($actual, (int) $datos['unidad_medida_id'], (string) $datos['cantidad']);
-            $sentido = $datos['sentido'] ?? 'ENTRADA';
-            $anterior = BigDecimal::of($actual->stock_actual);
-            $saldo = $sentido === 'ENTRADA' ? $anterior->plus($cantidad) : $anterior->minus($cantidad);
-            if ($saldo->isNegative() || $saldo->isGreaterThan('999999999999.999999')) {
-                $this->conflicto('cantidad', 'La cantidad dejaría un saldo negativo o fuera del rango permitido.');
-            }
 
-            $movimiento = new MovimientoInventario;
-            $movimiento->forceFill([
-                'insumo_id' => $actual->id, 'sentido' => $sentido, 'cantidad' => (string) $cantidad, 'costo_unitario' => $actual->costo_unitario,
-                'fecha' => now('UTC')->format('Y-m-d H:i:s.u'), 'origen' => $datos['origen'],
-                'clave_operacion' => strtolower($datos['clave_operacion']), 'observacion' => $datos['observacion'] ?? null,
-                'created_by' => $actor->id,
+            return $this->asentar($actor, $actual, [
+                'sentido' => $datos['sentido'] ?? 'ENTRADA', 'cantidad' => (string) $cantidad,
+                'costo_unitario' => $actual->costo_unitario, 'origen' => $datos['origen'],
+                'clave_operacion' => $datos['clave_operacion'], 'observacion' => $datos['observacion'] ?? null,
+            ], [
+                'cantidad_recibida' => (string) $datos['cantidad'], 'unidad_recibida_id' => (int) $datos['unidad_medida_id'],
             ]);
-            try {
-                $movimiento->save();
-            } catch (UniqueConstraintViolationException) {
-                $this->conflicto('clave_operacion', 'La operación ya fue registrada. Consulta el libro de movimientos.');
+        }, 3);
+    }
+
+    public function revertir(User $actor, Insumo $insumo, int $movimiento, array $datos): MovimientoInventario
+    {
+        return DB::transaction(function () use ($actor, $insumo, $movimiento, $datos) {
+            $this->autorizar($actor);
+            $actual = $this->bloquearInsumoActivo($insumo);
+            $original = $actual->movimientos()->sharedLock()->findOrFail($movimiento);
+            if (! $original->admiteReversoManual()) {
+                $this->conflicto('movimiento', 'Solo se pueden revertir aperturas, compras y ajustes desde bodega.');
+            }
+            if ($original->reverso()->sharedLock()->first(['id'])) {
+                $this->conflicto('movimiento', 'El asiento ya tiene un reverso.');
             }
 
-            $actual->forceFill(['stock_actual' => (string) $saldo, 'updated_by' => $actor->id])->save();
-            $this->auditoria->registrar('BODEGA', $datos['origen'], $actor, 'movimientos_inventario', $movimiento->id,
-                ['stock_actual' => (string) $anterior], $movimiento->only(['insumo_id', 'origen', 'sentido', 'cantidad', 'costo_unitario', 'clave_operacion'])
-                    + ['stock_actual' => (string) $saldo, 'cantidad_recibida' => (string) $datos['cantidad'], 'unidad_recibida_id' => (int) $datos['unidad_medida_id']]);
-
-            return $movimiento;
+            return $this->asentar($actor, $actual, [
+                'sentido' => $original->sentido === 'ENTRADA' ? 'SALIDA' : 'ENTRADA',
+                'cantidad' => $original->cantidad, 'costo_unitario' => $original->costo_unitario,
+                'origen' => 'REVERSO', 'reversa_de_id' => $original->id,
+                'clave_operacion' => $datos['clave_operacion'], 'observacion' => $datos['motivo'],
+            ]);
         }, 3);
+    }
+
+    private function bloquearInsumoActivo(Insumo $insumo): Insumo
+    {
+        $actual = Insumo::lockForUpdate()->findOrFail($insumo->id);
+        if (! $actual->estado) {
+            $this->conflicto('insumo', 'El insumo está inactivo.');
+        }
+
+        return $actual;
+    }
+
+    private function asentar(User $actor, Insumo $insumo, array $datos, array $contexto = []): MovimientoInventario
+    {
+        $cantidad = BigDecimal::of($datos['cantidad']);
+        $anterior = BigDecimal::of($insumo->stock_actual);
+        $saldo = $datos['sentido'] === 'ENTRADA' ? $anterior->plus($cantidad) : $anterior->minus($cantidad);
+        if ($saldo->isNegative() || $saldo->isGreaterThan('999999999999.999999')) {
+            $this->conflicto('cantidad', 'La cantidad dejaría un saldo negativo o fuera del rango permitido.');
+        }
+
+        $movimiento = new MovimientoInventario;
+        $datos['clave_operacion'] = strtolower($datos['clave_operacion']);
+        $movimiento->forceFill($datos + [
+            'insumo_id' => $insumo->id, 'fecha' => now('UTC')->format('Y-m-d H:i:s.u'), 'created_by' => $actor->id,
+        ]);
+        try {
+            $movimiento->save();
+        } catch (UniqueConstraintViolationException) {
+            $this->conflicto('clave_operacion', 'La operación ya fue registrada. Consulta el libro de movimientos.');
+        }
+
+        $insumo->forceFill(['stock_actual' => (string) $saldo, 'updated_by' => $actor->id])->save();
+        $this->auditoria->registrar('BODEGA', $movimiento->origen, $actor, 'movimientos_inventario', $movimiento->id,
+            ['stock_actual' => (string) $anterior],
+            $movimiento->only(['insumo_id', 'origen', 'sentido', 'cantidad', 'costo_unitario', 'clave_operacion', 'reversa_de_id', 'observacion'])
+                + ['stock_actual' => (string) $saldo] + $contexto);
+
+        return $movimiento;
     }
 
     private function convertir(Insumo $insumo, int $origen, string $valor): BigDecimal

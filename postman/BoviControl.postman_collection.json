@@ -3232,7 +3232,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
-                  "pm.test('Copia el costo vigente', () => pm.expect(pm.response.json().data.costo_unitario).to.eql(\"22.0000\"));"
+                  "pm.test('Copia el costo vigente', () => pm.expect(pm.response.json().data.costo_unitario).to.eql(\"22.0000\"));",
+                  "pm.variables.set('compra_bodega', pm.response.json().data.id);"
                 ]
               }
             }
@@ -3344,7 +3345,307 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('ajuste_bodega', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar reverso que deja saldo negativo",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}/movimientos/{{compra_bodega}}/reversos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Corrección de prueba ISC305\",\n  \"clave_operacion\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Conflicto de saldo', () => pm.expect(pm.response.json().errors).to.have.property('cantidad'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Exigir motivo del reverso",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}/movimientos/{{ajuste_bodega}}/reversos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave_operacion\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Motivo obligatorio', () => pm.expect(pm.response.json().errors).to.have.property('motivo'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revertir ajuste de salida",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}/movimientos/{{ajuste_bodega}}/reversos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Corrección de prueba ISC305\",\n  \"clave_operacion\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Contrapartida y datos originales', () => { const d = pm.response.json().data;",
+                  "pm.expect(d).to.include({origen:'REVERSO',sentido:'ENTRADA',cantidad:'1.000000',costo_unitario:'22.0000',observacion:'Corrección de prueba ISC305'});",
+                  "pm.expect(d.reversa_de_id).to.equal(pm.variables.get('ajuste_bodega')); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revertir compra",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}/movimientos/{{compra_bodega}}/reversos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Corrección de prueba ISC305\",\n  \"clave_operacion\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Contrapartida y datos originales', () => { const d = pm.response.json().data;",
+                  "pm.expect(d).to.include({origen:'REVERSO',sentido:'SALIDA',cantidad:'0.500000',costo_unitario:'22.0000',observacion:'Corrección de prueba ISC305'});",
+                  "pm.expect(d.reversa_de_id).to.equal(pm.variables.get('compra_bodega')); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revertir apertura al costo original",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}/movimientos/{{movimiento_bodega}}/reversos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Corrección de prueba ISC305\",\n  \"clave_operacion\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Contrapartida y datos originales', () => { const d = pm.response.json().data;",
+                  "pm.expect(d).to.include({origen:'REVERSO',sentido:'SALIDA',cantidad:'0.500000',costo_unitario:'18.2500',observacion:'Corrección de prueba ISC305'});",
+                  "pm.expect(d.reversa_de_id).to.equal(pm.variables.get('movimiento_bodega')); });",
+                  "pm.variables.set('reverso_apertura', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar reverso de apertura",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}/movimientos/{{reverso_apertura}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Contrapartida y datos originales', () => { const d = pm.response.json().data;",
+                  "pm.expect(d).to.include({origen:'REVERSO',sentido:'SALIDA',cantidad:'0.500000',costo_unitario:'18.2500',observacion:'Corrección de prueba ISC305'});",
+                  "pm.expect(d.reversa_de_id).to.equal(pm.variables.get('movimiento_bodega')); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar otro reverso del mismo asiento",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}/movimientos/{{movimiento_bodega}}/reversos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Corrección de prueba ISC305\",\n  \"clave_operacion\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Un solo reverso', () => pm.expect(pm.response.json().errors).to.have.property('movimiento'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar reverso de un reverso",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}/movimientos/{{reverso_apertura}}/reversos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Corrección de prueba ISC305\",\n  \"clave_operacion\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
                 ]
               }
             }
@@ -3418,7 +3719,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Solo asientos exitosos', () => pm.expect(pm.response.json().meta.total).to.eql(3));"
+                  "pm.test('Tres originales y tres contrapartidas', () => pm.expect(pm.response.json().meta.total).to.equal(6));"
                 ]
               }
             }

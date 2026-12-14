@@ -16,7 +16,13 @@ Se validaron la instalación basal (`8b61485`), el acceso web con auditoría (`0
 
 Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores separados y una sola implementación de las reglas de negocio. La web conserva sesiones y CSRF. La API usará Bearer bajo `/api/v1/`. Eloquent, Form Requests, Policies, consultas y servicios serán comunes. Blade y los API Resources determinarán la presentación.
 
-**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega está listo para revisión y commit. El siguiente avance de bodega es la operación de reverso.
+**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. El segundo avance está listo para revisión. Sigue alimentación y sanidad.
+
+### Bodega e insumos · reversos
+
+- El administrador puede revertir una apertura, compra o ajuste desde la ficha del insumo o la API. El asiento original queda intacto. La contrapartida registra su referencia y motivo, invierte el sentido y conserva cantidad y costo histórico. El insumo debe seguir activo.
+- Se comprobó un solo reverso por asiento, el rechazo de reversos de reversos, el bloqueo de saldos fuera de rango y la exclusión de consumos sanitarios del flujo manual. Se verificaron conciliación, permisos y reversión completa al fallar auditoría.
+- Pasaron 67 pruebas con 1089 aserciones de PHPUnit. Newman pasó 33 solicitudes y 92 aserciones de bodega y 72 solicitudes y 204 aserciones de regresión. La colección cubre las 43 rutas publicadas. Las ejecuciones fueron secuenciales y conservaron los conteos de `bovicontrol_testing`. El esquema existente ya incluía la restricción única de la contrapartida.
 
 ### Bodega e insumos · primer avance
 
@@ -24,7 +30,7 @@ Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores 
 - El saldo inicial es cero y cada movimiento cambia el saldo, agrega un asiento y registra auditoría en una sola transacción. El costo de referencia se modifica desde la ficha y se copia al asiento. La clave UUID evita duplicados. La unidad de stock queda fija desde el primer asiento. Los insumos agotados admiten baja lógica con su libro consultable.
 - El 13 de diciembre pasaron 62 pruebas y 972 aserciones de PHPUnit. V05 comprobó 500 g a 0.500000 kg, rechazo de cruces de dimensión, de exceso de precisión, de conteos fraccionarios y de saldos negativos, agotamiento exacto y conciliación con el libro. Un fallo simulado de auditoría revirtió saldo y asiento.
 - En Newman, bodega pasó 25 solicitudes y 69 aserciones. La regresión de acceso, hato y lotes pasó 72 solicitudes y 204 aserciones. Se verificaron los conteos de `bovicontrol_testing` antes y después. El avance utilizó el esquema existente.
-- Quedan para otro avance los reversos y la integración de consumos. La concurrencia del libro se apoya en el bloqueo del insumo. En este avance V05 se ejecutó de forma secuencial.
+- El segundo avance implementó reversos manuales. La integración de consumos corresponde a alimentación y sanidad. La concurrencia del libro se apoya en el bloqueo del insumo. En este avance V05 se ejecutó de forma secuencial.
 
 ### Potreros y lotes · etapa 12
 

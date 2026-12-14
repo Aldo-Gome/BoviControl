@@ -29,7 +29,7 @@
                 <h2>Registrar movimiento</h2>
                 <form class="rejilla" method="post" action="{{ route('insumos.registrar', $insumo) }}">
                     @csrf
-                    <input type="hidden" name="clave_operacion" value="{{ old('clave_operacion', (string) Illuminate\Support\Str::uuid()) }}">
+                    <input type="hidden" name="clave_operacion" value="{{ old('_reverso') ? (string) Illuminate\Support\Str::uuid() : old('clave_operacion', (string) Illuminate\Support\Str::uuid()) }}">
                     <label>Origen<select name="origen">
                         @if(!$lista->total())<option value="APERTURA" @selected(old('origen') === 'APERTURA')>Apertura</option>@endif
                         <option value="COMPRA" @selected(old('origen') === 'COMPRA')>Compra</option>
@@ -55,10 +55,27 @@
     <section>
         <h2>Libro de movimientos</h2>
         @forelse($lista as $movimiento)
-            <p><strong>{{ $movimiento->origen }} · {{ $movimiento->sentido }}</strong>
+            <p><strong>#{{ $movimiento->id }} · {{ $movimiento->origen }} · {{ $movimiento->sentido }}</strong>
                 · {{ $movimiento->cantidad }} {{ $insumo->unidad->codigo }}
                 · HNL {{ $movimiento->costo_unitario }} por unidad · {{ $movimiento->fecha }} UTC
+                @if($movimiento->reversa_de_id) · Contrapartida de #{{ $movimiento->reversa_de_id }} @endif
+                @if($movimiento->reverso) · Revertido por #{{ $movimiento->reverso->id }} @endif
                 @if($movimiento->observacion) · {{ $movimiento->observacion }} @endif</p>
+            @can('administrar', App\Models\Insumo::class)
+                @if($insumo->estado && $movimiento->admiteReversoManual() && !$movimiento->reverso)
+                    @php($reintento = old('_reverso') == $movimiento->id)
+                    <details @if($reintento) open @endif>
+                        <summary>Revertir asiento #{{ $movimiento->id }}</summary>
+                        <form method="post" class="acciones" action="{{ route('insumos.revertir', [$insumo, $movimiento]) }}">
+                            @csrf
+                            <input type="hidden" name="_reverso" value="{{ $movimiento->id }}">
+                            <input type="hidden" name="clave_operacion" value="{{ ($reintento ? old('clave_operacion') : null) ?? Illuminate\Support\Str::uuid() }}">
+                            <label>Motivo del reverso<input name="motivo" required maxlength="500" value="{{ $reintento ? old('motivo') : '' }}"></label>
+                            <button>Registrar contrapartida</button>
+                        </form>
+                    </details>
+                @endif
+            @endcan
         @empty
             <p>Sin movimientos registrados.</p>
         @endforelse

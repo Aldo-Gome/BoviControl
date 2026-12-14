@@ -6,6 +6,7 @@ use App\Http\Requests\CategoriaInsumoRequest;
 use App\Http\Requests\InsumoRequest;
 use App\Http\Requests\ListarInsumosRequest;
 use App\Http\Requests\MovimientoInventarioRequest;
+use App\Http\Requests\ReversoInventarioRequest;
 use App\Models\CategoriaInsumo;
 use App\Models\Insumo;
 use App\Models\UnidadMedida;
@@ -72,6 +73,13 @@ class BodegaController extends Controller
     {
         return view('bodega.catalogos', ['lista' => CategoriaInsumo::orderBy('nombre')->paginate(15),
             'unidades' => UnidadMedida::orderBy('codigo')->get()]);
+    }
+
+    public function revertir(ReversoInventarioRequest $request, Insumo $insumo, int $movimiento, Bodega $bodega): RedirectResponse
+    {
+        $bodega->revertir($request->user(), $insumo, $movimiento, $request->validated());
+
+        return redirect()->route('insumos.show', $insumo)->with('mensaje', 'Reverso registrado.');
     }
 
     public function crearCategoria(CategoriaInsumoRequest $request, Bodega $bodega): RedirectResponse

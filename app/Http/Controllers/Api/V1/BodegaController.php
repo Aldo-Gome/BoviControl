@@ -7,6 +7,7 @@ use App\Http\Requests\CategoriaInsumoRequest;
 use App\Http\Requests\InsumoRequest;
 use App\Http\Requests\ListarInsumosRequest;
 use App\Http\Requests\MovimientoInventarioRequest;
+use App\Http\Requests\ReversoInventarioRequest;
 use App\Http\Resources\CategoriaInsumoResource;
 use App\Http\Resources\InsumoResource;
 use App\Http\Resources\MovimientoInventarioResource;
@@ -73,6 +74,14 @@ class BodegaController extends Controller
     public function categorias(): AnonymousResourceCollection
     {
         return CategoriaInsumoResource::collection(CategoriaInsumo::orderBy('nombre')->paginate(15));
+    }
+
+    public function revertir(ReversoInventarioRequest $request, Insumo $insumo, int $movimiento, Bodega $bodega): JsonResponse
+    {
+        $reverso = $bodega->revertir($request->user(), $insumo, $movimiento, $request->validated());
+
+        return (new MovimientoInventarioResource($reverso))->response()->setStatusCode(201)
+            ->header('Location', route('api.v1.insumos.movimiento', [$insumo, $reverso]));
     }
 
     public function categoria(CategoriaInsumo $categoria): CategoriaInsumoResource

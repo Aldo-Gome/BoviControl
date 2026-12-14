@@ -127,6 +127,136 @@ class BodegaTest extends TestCase
         $this->assertDatabaseHas('auditorias', ['tabla' => 'movimientos_inventario', 'accion' => 'COMPRA', 'origen' => 'WEB']);
     }
 
+    public function test_api_revierte_apertura_compra_y_ajuste_con_sus_datos_originales(): void
+    {
+        $this->ingresar();
+        $insumo = $this->crearInsumo();
+        $url = self::API."/insumos/$insumo";
+        $libro = "$url/movimientos";
+        $apertura = $this->postJson($libro, $this->movimiento('500', 'G', ['origen' => 'APERTURA']))->assertCreated()->json('data');
+        $compra = $this->postJson($libro, $this->movimiento('1', 'KG'))->assertCreated()->json('data');
+        $ajuste = $this->postJson($libro, $this->movimiento('1.5', 'KG', [
+            'origen' => 'AJUSTE', 'sentido' => 'SALIDA', 'observacion' => 'Conteo físico',
+        ]))->assertCreated()->json('data');
+        $this->patchJson($url, ['costo_unitario' => '22.0000'])->assertOk();
+        $this->postJson("$libro/{$compra['id']}/reversos", $this->motivo())->assertConflict()->assertJsonValidationErrors('cantidad');
+        $this->assertDatabaseMissing('movimientos_inventario', ['reversa_de_id' => $compra['id']]);
+
+        foreach ([$ajuste, $compra, $apertura] as $original) {
+            $ruta = "$libro/{$original['id']}/reversos";
+            $this->postJson($ruta, ['clave_operacion' => (string) Str::uuid()])->assertUnprocessable()->assertJsonValidationErrors('motivo');
+            $reverso = $this->postJson($ruta, $this->motivo() + ['cantidad' => '99', 'costo_unitario' => '99', 'sentido' => 'SALIDA'])
+                ->assertCreated()->assertJsonPath('data.origen', 'REVERSO')
+                ->assertJsonPath('data.reversa_de_id', $original['id'])
+                ->assertJsonPath('data.insumo_id', $insumo)
+                ->assertJsonPath('data.cantidad', $original['cantidad'])
+                ->assertJsonPath('data.costo_unitario', $original['costo_unitario'])
+                ->assertJsonPath('data.sentido', $original['sentido'] === 'ENTRADA' ? 'SALIDA' : 'ENTRADA')
+                ->assertJsonPath('data.observacion', 'Corrección documentada');
+            $this->getJson($reverso->headers->get('Location'))->assertOk();
+            $this->postJson($ruta, $this->motivo())->assertConflict()->assertJsonValidationErrors('movimiento');
+            $this->getJson("$libro/{$original['id']}")->assertExactJson(['data' => $original]);
+            $this->postJson($libro.'/'.$reverso->json('data.id').'/reversos', $this->motivo())
+                ->assertConflict()->assertJsonValidationErrors('movimiento');
+        }
+
+        $this->getJson($url)->assertJsonPath('data.stock_actual', '0.000000');
+        $this->getJson($libro)->assertJsonPath('meta.total', 6);
+        $saldo = DB::table('movimientos_inventario')->where('insumo_id', $insumo)
+            ->selectRaw("SUM(IF(sentido = 'ENTRADA', cantidad, -cantidad)) AS saldo")->value('saldo');
+        $this->assertSame('0.000000', $saldo);
+        $this->assertSame(3, DB::table('auditorias')->where(['tabla' => 'movimientos_inventario', 'origen' => 'API', 'accion' => 'REVERSO'])->count());
+    }
+
+    public function test_reverso_valida_pertenencia_clave_e_insumo_activo(): void
+    {
+        $this->ingresar();
+        $a = $this->crearInsumo();
+        $b = $this->crearInsumo('INS-02');
+        $libro = self::API."/insumos/$a/movimientos";
+        $compra = $this->postJson($libro, $this->movimiento('1', 'KG'))->assertCreated()->json('data');
+        $this->postJson(self::API."/insumos/$b/movimientos/{$compra['id']}/reversos", $this->motivo())->assertNotFound();
+        $ruta = "$libro/{$compra['id']}/reversos";
+        $this->postJson($ruta, ['motivo' => 'Prueba', 'clave_operacion' => 'inválida'])->assertUnprocessable();
+        $this->postJson($ruta, ['clave_operacion' => $compra['clave_operacion']] + $this->motivo())
+            ->assertConflict()->assertJsonValidationErrors('clave_operacion');
+        $ajuste = $this->postJson($libro, $this->movimiento('1', 'KG', [
+            'origen' => 'AJUSTE', 'sentido' => 'SALIDA', 'observacion' => 'Conteo',
+        ]))->assertCreated()->json('data.id');
+        $this->patchJson(self::API."/insumos/$a", ['estado' => false])->assertOk();
+        $this->postJson("$libro/$ajuste/reversos", $this->motivo())->assertConflict()->assertJsonValidationErrors('insumo');
+    }
+
+    public function test_consumo_sanitario_no_admite_reverso_manual(): void
+    {
+        $this->ingresar();
+        $insumo = $this->crearInsumo();
+        $libro = self::API."/insumos/$insumo/movimientos";
+        $this->postJson($libro, $this->movimiento('1', 'KG'))->assertCreated();
+        $animal = DB::table('animales')->insertGetId([
+            'arete' => 'SAN-01', 'sexo' => 'H',
+            'raza_id' => DB::table('razas')->insertGetId(['nombre' => 'Prueba']),
+            'categoria_animal_id' => DB::table('categorias_animales')->insertGetId(['nombre' => 'General']),
+            'proposito_productivo_id' => DB::table('propositos_productivos')->insertGetId(['nombre' => 'Prueba']),
+        ]);
+        $bitacora = DB::table('bitacoras_sanidad')->insertGetId([
+            'fecha' => now('UTC'), 'tipo_evento_sanitario_id' => DB::table('tipos_eventos_sanitarios')->insertGetId(['nombre' => 'Prueba']),
+            'estado' => 'CONFIRMADA', 'clave_confirmacion' => (string) Str::uuid(),
+        ]);
+        $detalle = DB::table('detalles_sanidad')->insertGetId([
+            'bitacora_sanidad_id' => $bitacora, 'animal_id' => $animal, 'insumo_id' => $insumo, 'dosis' => '0.500000',
+        ]);
+        $movimiento = DB::table('movimientos_inventario')->insertGetId([
+            'insumo_id' => $insumo, 'sentido' => 'SALIDA', 'cantidad' => '0.500000', 'costo_unitario' => '15.1234',
+            'fecha' => now('UTC'), 'origen' => 'SANIDAD', 'detalle_sanidad_id' => $detalle,
+            'clave_operacion' => (string) Str::uuid(), 'created_by' => User::sole()->id,
+        ]);
+        DB::table('insumos')->where('id', $insumo)->update(['stock_actual' => '0.500000']);
+        $this->postJson("$libro/$movimiento/reversos", $this->motivo())->assertConflict()->assertJsonValidationErrors('movimiento');
+        $this->assertDatabaseMissing('movimientos_inventario', ['reversa_de_id' => $movimiento]);
+        $this->assertDatabaseHas('insumos', ['id' => $insumo, 'stock_actual' => '0.500000']);
+    }
+
+    public function test_fallo_de_auditoria_revierte_la_contrapartida_y_el_saldo(): void
+    {
+        $this->ingresar();
+        $insumo = $this->crearInsumo();
+        $libro = self::API."/insumos/$insumo/movimientos";
+        $movimiento = $this->postJson($libro, $this->movimiento('1', 'KG'))->assertCreated()->json('data.id');
+        $this->mock(Auditoria::class)->shouldReceive('registrar')->once()->andThrow(new RuntimeException('Fallo simulado'));
+        $this->postJson("$libro/$movimiento/reversos", $this->motivo())->assertServerError();
+        $this->assertDatabaseMissing('movimientos_inventario', ['reversa_de_id' => $movimiento]);
+        $this->assertDatabaseHas('insumos', ['id' => $insumo, 'stock_actual' => '1.000000']);
+    }
+
+    public function test_blade_revierte_y_muestra_el_vinculo_en_el_libro(): void
+    {
+        $this->ingresar(api: false);
+        $insumo = $this->crearInsumo();
+        $url = "/bodega/insumos/$insumo";
+        $this->post("$url/movimientos", $this->movimiento('500'))->assertRedirect($url);
+        $original = DB::table('movimientos_inventario')->sole()->id;
+        $this->get($url)->assertOk()->assertSee("Revertir asiento #$original");
+        $this->post("$url/movimientos/$original/reversos", ['clave_operacion' => (string) Str::uuid()])->assertSessionHasErrors('motivo');
+        $this->post("$url/movimientos/$original/reversos", $this->motivo())->assertRedirect($url);
+        $this->get($url)->assertOk()->assertSee("Contrapartida de #$original")->assertSee('Revertido por #')
+            ->assertSee('0.000000 KG')->assertDontSee("Revertir asiento #$original");
+        $this->assertDatabaseHas('auditorias', ['tabla' => 'movimientos_inventario', 'origen' => 'WEB', 'accion' => 'REVERSO']);
+    }
+
+    private function crearInsumo(string $codigo = 'INS-01'): int
+    {
+        $categoria = DB::table('categorias_insumos')->first()?->id
+            ?? DB::table('categorias_insumos')->insertGetId(['nombre' => 'Alimentos']);
+
+        return DB::table('insumos')->insertGetId(['codigo' => $codigo] + $this->ficha($categoria));
+    }
+
+    private function motivo(): array
+    {
+        return ['motivo' => 'Corrección documentada', 'clave_operacion' => (string) Str::uuid()];
+    }
+
     public function test_operador_consulta_sin_escribir(): void
     {
         $this->getJson(self::API.'/insumos')->assertUnauthorized();
@@ -134,6 +264,8 @@ class BodegaTest extends TestCase
         $this->getJson(self::API.'/insumos')->assertOk();
         $this->postJson(self::API.'/insumos')->assertForbidden();
         $this->postJson(self::API.'/categorias')->assertForbidden();
+        $insumo = $this->crearInsumo();
+        $this->postJson(self::API."/insumos/$insumo/movimientos/1/reversos", $this->motivo())->assertForbidden();
     }
 
     public function test_facturador_no_accede_a_bodega(): void

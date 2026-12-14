@@ -1,6 +1,6 @@
 # BoviControl API - ISC305
 
-La [colección v2.1](BoviControl.postman_collection.json) y la [plantilla de entorno](Testing.postman_environment.json) se ejecutan juntas en una iteración por grupo de pruebas. Ver el [contrato de las 42 rutas](../docs/API.md). El primer GET verifica que el adaptador transaccional respondió antes de habilitar las demás solicitudes.
+La [colección v2.1](BoviControl.postman_collection.json) y la [plantilla de entorno](Testing.postman_environment.json) se ejecutan juntas en una iteración por grupo de pruebas. Ver el [contrato de las 43 rutas](../docs/API.md). El primer GET verifica que el adaptador transaccional respondió antes de habilitar las demás solicitudes.
 
 ## Ejecución automática desde la raíz
 
@@ -14,7 +14,7 @@ node postman/validar.cjs
 node postman/validar.cjs --bodega
 ```
 
-El ejecutor abre un puerto temporal en 127.0.0.1 y genera en memoria un administrador de prueba y una clave aleatoria. Newman importa los dos JSON en un proceso limpio. La regresión registra 72 solicitudes y 204 aserciones. Bodega registra 25 solicitudes y 69 aserciones. Ejecutar cada comando por separado para usar un administrador y una ventana de limitación propios. Ambos deben terminar con cero fallos y rollback confirmado. Un error de ejecución, una solicitud omitida o una comprobación fallida producen una salida distinta de cero.
+El ejecutor abre un puerto temporal en 127.0.0.1 y genera en memoria un administrador de prueba y una clave aleatoria. Newman importa los dos JSON en un proceso limpio. La regresión registra 72 solicitudes y 204 aserciones. Bodega registra 33 solicitudes y 92 aserciones. Ejecutar cada comando por separado para usar un administrador y una ventana de limitación propios. Ambos deben terminar con cero fallos y rollback confirmado. Un error de ejecución, una solicitud omitida o una comprobación fallida producen una salida distinta de cero.
 
 ## Postman Desktop
 
@@ -44,7 +44,7 @@ try {
 | 04 · Límite | Cuenta inactiva 401, validación 422 y séptimo login 429 con Retry-After. El límite protegido de 60 se prueba en PHPUnit |
 | 05 y 08 · Catálogos | Alta, edición, consulta, filtros, desactivación y reactivación de razas, categorías y propósitos |
 | 07 · Potreros y lotes | Alta y edición, ocupación, ingreso, traslado, historial y baja de lote vacío |
-| 09 · Bodega e insumos | Catálogos, ficha, apertura, compra, ajuste, libro, saldos y baja con historial preservado |
+| 09 · Bodega e insumos | Catálogos, ficha, apertura, compra, ajuste, libro, saldos, baja con historial preservado y reversos de apertura, compra y ajuste |
 | 06 · Animales | Alta, corrección, filtros, arete permanente, autorreferencia, motivo obligatorio, baja y 404 posterior |
 
 Los ID, las claves auxiliares y los tokens se mantienen en variables de la ejecución. El Bearer principal se hereda de la colección. La cuenta secundaria usa su propio Bearer. El cierre retira el principal y la solicitud siguiente usa su copia revocada una sola vez. Los 12 ejemplos guardados son ficticios.

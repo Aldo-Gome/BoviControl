@@ -30,6 +30,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::patch('/insumos/{insumo}', 'update')->whereNumber('insumo')->name('insumos.update');
             Route::delete('/insumos/{insumo}', 'destroy')->whereNumber('insumo')->name('insumos.destroy');
             Route::post('/insumos/{insumo}/movimientos', 'registrar')->whereNumber('insumo')->name('insumos.registrar');
+            Route::post('/insumos/{insumo}/movimientos/{movimiento}/reversos', 'revertir')
+                ->whereNumber(['insumo', 'movimiento'])->name('insumos.revertir');
             Route::post('/categorias', 'crearCategoria')->name('bodega.crearCategoria');
             Route::patch('/categorias/{categoria}', 'editarCategoria')->whereNumber('categoria')->name('bodega.editarCategoria');
         });
