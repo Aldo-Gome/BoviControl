@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\Facturacion;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -11,6 +12,8 @@ class FacturaResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $cartera = app(Facturacion::class)->cartera($this->resource);
+
         return $this->resource->only([
             'id', 'serie_facturacion_id', 'cliente_id', 'correlativo', 'numero_factura', 'moneda', 'estado',
         ]) + [
@@ -18,13 +21,20 @@ class FacturaResource extends JsonResource
             'descuento' => (string) BigDecimal::of((string) $this->descuento)->toScale(2),
             'impuesto' => (string) BigDecimal::of((string) $this->impuesto)->toScale(2),
             'total' => (string) BigDecimal::of((string) $this->total)->toScale(2),
+            'cobros_netos' => $cartera['cobros_netos'],
+            'saldo_pendiente' => $cartera['saldo_pendiente'],
+            'estado_pago' => $cartera['estado_pago'],
             'cliente_nombre' => $this->when($this->estado !== 'BORRADOR' && $this->cliente_nombre !== null, $this->cliente_nombre),
             'cliente_documento' => $this->when($this->estado !== 'BORRADOR' && $this->cliente_nombre !== null, $this->cliente_documento),
             'cliente_direccion' => $this->when($this->estado !== 'BORRADOR' && $this->cliente_nombre !== null, $this->cliente_direccion),
             'emitido_at' => $this->when($this->emitido_at !== null, fn () => CarbonImmutable::parse($this->emitido_at, 'UTC')->toISOString()),
             'emitido_by' => $this->when($this->emitido_by !== null, $this->emitido_by),
+            'anulado_at' => $this->when($this->anulado_at !== null, fn () => CarbonImmutable::parse($this->anulado_at, 'UTC')->toISOString()),
+            'anulado_by' => $this->when($this->anulado_by !== null, $this->anulado_by),
+            'motivo_anulacion' => $this->when($this->estado === 'ANULADA', $this->motivo_anulacion),
             'cliente' => $this->whenLoaded('cliente', fn () => $this->cliente?->only(['id', 'nombre', 'identidad', 'rtn'])),
             'serie' => $this->whenLoaded('serie', fn () => $this->serie?->only(['id', 'prefijo'])),
+            'pagos' => PagoFacturaResource::collection($this->whenLoaded('pagos')),
             'detalles' => $this->whenLoaded('detalle', fn () => $this->resource->getRelation('detalle')->map(
                 fn ($d) => [
                     'id' => $d->id,

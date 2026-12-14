@@ -407,4 +407,183 @@ class FacturacionTest extends TestCase
             ->assertRedirect("/facturacion/facturas/$id");
         $this->get("/facturacion/facturas/$id")->assertOk()->assertSee('Emitida')->assertSee('WEB-00000001');
     }
+
+    public function test_v12_pagos_parciales_sobrepago_reverso_y_anulacion_con_cobro_neto_positivo(): void
+    {
+        $this->ingresar('administrador', true);
+        $prod = $this->postJson(self::API.'/productos', [
+            'codigo' => 'LCH-V12', 'nombre' => 'Leche', 'tipo' => 'LECHE', 'unidad_medida_id' => $this->l, 'precio' => '18.0000',
+        ])->assertCreated()->json('data.id');
+        $serie = $this->postJson(self::API.'/series', ['prefijo' => 'V12'])->assertCreated()->json('data.id');
+        $metodo = $this->postJson(self::API.'/metodos-pago', ['codigo' => 'EF', 'nombre' => 'Efectivo'])->assertCreated()->json('data.id');
+        $cliente = $this->postJson(self::API.'/clientes', ['nombre' => 'Cliente V12'])->assertCreated()->json('data.id');
+
+        $f = $this->postJson(self::API.'/facturas', [
+            'serie_facturacion_id' => $serie, 'cliente_id' => $cliente,
+            'detalles' => [[
+                'producto_id' => $prod, 'entrega_leche_id' => $this->entrega,
+                'cantidad' => '12.500000', 'descuento' => '5.00', 'tasa_impuesto' => '0.100000',
+            ]],
+        ])->assertCreated()->json('data.id');
+
+        $this->postJson(self::API."/facturas/$f/emitir", ['clave_emision' => (string) Str::uuid()])
+            ->assertOk()
+            ->assertJsonPath('data.total', '242.00')
+            ->assertJsonPath('data.estado_pago', 'PENDIENTE')
+            ->assertJsonPath('data.saldo_pendiente', '242.00');
+
+        // Cobro parcial de 100.00
+        $clavePago = (string) Str::uuid();
+        $pagoId = $this->postJson(self::API."/facturas/$f/pagos", [
+            'metodo_pago_id' => $metodo, 'monto' => '100.00', 'referencia' => 'REC-01', 'clave_operacion' => $clavePago,
+        ])->assertCreated()->json('data.id');
+
+        // Idempotencia de cobro
+        $this->postJson(self::API."/facturas/$f/pagos", [
+            'metodo_pago_id' => $metodo, 'monto' => '100.00', 'referencia' => 'REC-01', 'clave_operacion' => $clavePago,
+        ])->assertCreated()->assertJsonPath('data.id', $pagoId);
+
+        $this->getJson(self::API."/facturas/$f")
+            ->assertOk()
+            ->assertJsonPath('data.estado_pago', 'PARCIAL')
+            ->assertJsonPath('data.cobros_netos', '100.00')
+            ->assertJsonPath('data.saldo_pendiente', '142.00');
+
+        // Sobrepago -> 409
+        $this->postJson(self::API."/facturas/$f/pagos", [
+            'metodo_pago_id' => $metodo, 'monto' => '142.01', 'clave_operacion' => (string) Str::uuid(),
+        ])->assertStatus(409);
+
+        // Anular factura con cobro neto positivo -> 409
+        $this->postJson(self::API."/facturas/$f/anular", ['motivo' => 'Intento con saldo'])->assertStatus(409);
+
+        // Facturador no puede revertir pago
+        $this->ingresar('facturador', true);
+        $this->postJson(self::API."/facturas/$f/pagos/$pagoId/reversos", [
+            'motivo' => 'Sin permiso', 'clave_operacion' => (string) Str::uuid(),
+        ])->assertForbidden();
+
+        // Administrador revierte el cobro
+        $this->ingresar('administrador', true);
+        $this->postJson(self::API."/facturas/$f/pagos/$pagoId/reversos", [
+            'motivo' => 'Cheque devuelto', 'referencia' => 'NC-01', 'clave_operacion' => (string) Str::uuid(),
+        ])->assertCreated()->assertJsonPath('data.tipo', 'REVERSO')->assertJsonPath('data.monto', '100.00');
+
+        // Reverso repetido -> 409
+        $this->postJson(self::API."/facturas/$f/pagos/$pagoId/reversos", [
+            'motivo' => 'Repetido', 'clave_operacion' => (string) Str::uuid(),
+        ])->assertStatus(409);
+
+        // Con cobro neto cero, anular factura emitida libera los litros de leche
+        $this->postJson(self::API."/facturas/$f/anular", ['motivo' => 'Anulación autorizada'])
+            ->assertOk()
+            ->assertJsonPath('data.estado', 'ANULADA')
+            ->assertJsonPath('data.numero_factura', 'V12-00000001');
+
+        $this->getJson("/api/v1/entregas-leche/{$this->entrega}")
+            ->assertOk()->assertJsonPath('data.litros_disponibles', '25.000000');
+    }
+
+    public function test_v10_anulacion_con_retorno_fisico_y_reventa_con_nuevo_numero(): void
+    {
+        $this->ingresar('administrador', true);
+        $loteRetorno = DB::table('lotes')->insertGetId(['nombre' => 'Potrero Retorno', 'capacidad' => 2, 'tipo' => 'POTRERO']);
+        $prod = $this->postJson(self::API.'/productos', [
+            'codigo' => 'GAN-V10', 'nombre' => 'Novillo', 'tipo' => 'GANADO', 'unidad_medida_id' => $this->und, 'precio' => '15000.0000',
+        ])->assertCreated()->json('data.id');
+        $serie = $this->postJson(self::API.'/series', ['prefijo' => 'V10'])->assertCreated()->json('data.id');
+        $cliente = $this->postJson(self::API.'/clientes', ['nombre' => 'Cliente V10'])->assertCreated()->json('data.id');
+
+        $f1 = $this->postJson(self::API.'/facturas', [
+            'serie_facturacion_id' => $serie, 'cliente_id' => $cliente,
+            'detalles' => [['producto_id' => $prod, 'animal_id' => $this->novillo, 'cantidad' => '1']],
+        ])->assertCreated()->json('data.id');
+        $this->postJson(self::API."/facturas/$f1/emitir", ['clave_emision' => (string) Str::uuid()])
+            ->assertOk()->assertJsonPath('data.numero_factura', 'V10-00000001');
+
+        // Anular con retorno físico a loteRetorno
+        $this->postJson(self::API."/facturas/$f1/anular", [
+            'motivo' => 'Desistimiento', 'lote_retorno_id' => $loteRetorno,
+        ])->assertOk()->assertJsonPath('data.estado', 'ANULADA');
+
+        $this->assertSame('ACTIVO', DB::table('animales')->where('id', $this->novillo)->value('estado'));
+        $this->assertSame($loteRetorno, DB::table('historial_lotes')->where('animal_id', $this->novillo)->whereNull('fecha_salida')->value('lote_id'));
+
+        // Reventa del mismo animal con nuevo comprobante
+        $f2 = $this->postJson(self::API.'/facturas', [
+            'serie_facturacion_id' => $serie, 'cliente_id' => $cliente,
+            'detalles' => [['producto_id' => $prod, 'animal_id' => $this->novillo, 'cantidad' => '1']],
+        ])->assertCreated()->json('data.id');
+        $this->postJson(self::API."/facturas/$f2/emitir", ['clave_emision' => (string) Str::uuid()])
+            ->assertOk()->assertJsonPath('data.numero_factura', 'V10-00000002');
+        $this->assertSame('VENDIDO', DB::table('animales')->where('id', $this->novillo)->value('estado'));
+    }
+
+    public function test_cobros_y_anulacion_en_blade_y_rollback(): void
+    {
+        $this->ingresar('administrador', false);
+        $cliente = DB::table('clientes')->insertGetId(['nombre' => 'Cliente Blade']);
+        $serie = DB::table('series_facturacion')->insertGetId(['prefijo' => 'BLC']);
+        $metodo = DB::table('metodos_pago')->insertGetId(['codigo' => 'TRF', 'nombre' => 'Transferencia']);
+        $prod = DB::table('productos')->insertGetId([
+            'codigo' => 'LCH-C', 'nombre' => 'Leche', 'tipo' => 'LECHE', 'unidad_medida_id' => $this->l, 'precio' => '20.0000',
+        ]);
+
+        // Anular borrador en Blade sin numeración
+        $this->post('/facturacion/facturas', [
+            'serie_facturacion_id' => $serie, 'cliente_id' => $cliente,
+            'detalles' => [['producto_id' => $prod, 'entrega_leche_id' => $this->entrega, 'cantidad' => '2.000000']],
+        ])->assertRedirect();
+        $bId = DB::table('facturas')->value('id');
+        $this->post("/facturacion/facturas/$bId/anular", ['motivo' => 'Descartado'])->assertRedirect("/facturacion/facturas/$bId");
+        $this->assertNull(DB::table('facturas')->where('id', $bId)->value('numero_factura'));
+
+        // Emitir, cobrar y revertir en Blade
+        $this->post('/facturacion/facturas', [
+            'serie_facturacion_id' => $serie, 'cliente_id' => $cliente,
+            'detalles' => [['producto_id' => $prod, 'entrega_leche_id' => $this->entrega, 'cantidad' => '5.000000']],
+        ])->assertRedirect();
+        $fId = DB::table('facturas')->max('id');
+        $this->post("/facturacion/facturas/$fId/emitir", ['clave_emision' => (string) Str::uuid()])->assertRedirect("/facturacion/facturas/$fId");
+        $this->post("/facturacion/facturas/$fId/pagos", [
+            'metodo_pago_id' => $metodo, 'monto' => '40.00', 'clave_operacion' => (string) Str::uuid(),
+        ])->assertRedirect("/facturacion/facturas/$fId");
+        $pagoId = DB::table('pagos_facturas')->where('factura_id', $fId)->value('id');
+        $this->post("/facturacion/facturas/$fId/pagos/$pagoId/reversos", [
+            'motivo' => 'Reverso web', 'clave_operacion' => (string) Str::uuid(),
+        ])->assertRedirect("/facturacion/facturas/$fId");
+        $this->get("/facturacion/facturas/$fId")->assertOk()->assertSee('REVERSO')->assertSee('Reverso web');
+    }
+
+    public function test_fallo_de_auditoria_revierte_anulacion_de_factura_emitida(): void
+    {
+        $this->ingresar('administrador', true);
+        $prod = $this->postJson(self::API.'/productos', [
+            'codigo' => 'GAN-RBA', 'nombre' => 'Novillo', 'tipo' => 'GANADO', 'unidad_medida_id' => $this->und, 'precio' => '15000.0000',
+        ])->assertCreated()->json('data.id');
+        $serie = $this->postJson(self::API.'/series', ['prefijo' => 'RBA'])->assertCreated()->json('data.id');
+        $cliente = $this->postJson(self::API.'/clientes', ['nombre' => 'Cliente RBA'])->assertCreated()->json('data.id');
+
+        $fId = $this->postJson(self::API.'/facturas', [
+            'serie_facturacion_id' => $serie, 'cliente_id' => $cliente,
+            'detalles' => [['producto_id' => $prod, 'animal_id' => $this->novillo, 'cantidad' => '1']],
+        ])->assertCreated()->json('data.id');
+        $this->postJson(self::API."/facturas/$fId/emitir", ['clave_emision' => (string) Str::uuid()])->assertOk();
+
+        $this->instance(Auditoria::class, new class extends Auditoria
+        {
+            public function registrar(string $modulo, string $accion, ?User $actor, ?string $tabla, ?int $registro, ?array $antes, ?array $despues): void
+            {
+                if ($modulo === 'FACTURACION' && $accion === 'ANULAR') {
+                    throw new RuntimeException('Fallo simulado de anulación.');
+                }
+                parent::registrar($modulo, $accion, $actor, $tabla, $registro, $antes, $despues);
+            }
+        });
+
+        $this->postJson(self::API."/facturas/$fId/anular", ['motivo' => 'Rollback'])->assertStatus(500);
+        $this->assertSame('EMITIDA', DB::table('facturas')->where('id', $fId)->value('estado'));
+        $this->assertSame(1, DB::table('detalles_facturas')->where('factura_id', $fId)->value('aplicado'));
+        $this->assertSame('VENDIDO', DB::table('animales')->where('id', $this->novillo)->value('estado'));
+    }
 }

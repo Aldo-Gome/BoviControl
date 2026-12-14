@@ -32,6 +32,10 @@ Route::middleware(['auth', AccesoVigente::class])->group(function () {
         Route::post('/facturas', 'store')->name('facturacion.store');
         Route::put('/facturas/{factura}', 'update')->whereNumber('factura')->name('facturacion.update');
         Route::post('/facturas/{factura}/emitir', 'emitir')->whereNumber('factura')->name('facturacion.emitir');
+        Route::post('/facturas/{factura}/anular', 'anular')->whereNumber('factura')->name('facturacion.anular');
+        Route::post('/facturas/{factura}/pagos', 'cobrar')->whereNumber('factura')->name('facturacion.pagos.store');
+        Route::post('/facturas/{factura}/pagos/{pago}/reversos', 'revertirPago')
+            ->whereNumber(['factura', 'pago'])->can('administrar', Factura::class)->name('facturacion.pagos.revertir');
         Route::get('/clientes', 'clientes')->name('facturacion.clientes');
         Route::post('/clientes', 'crearCliente')->name('facturacion.clientes.store');
         Route::patch('/clientes/{cliente}', 'actualizarCliente')->whereNumber('cliente')->name('facturacion.clientes.update');

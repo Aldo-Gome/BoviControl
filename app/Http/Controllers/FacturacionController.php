@@ -2,18 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\AnularFacturaRequest;
 use App\Http\Requests\ClienteRequest;
+use App\Http\Requests\CobrarFacturaRequest;
 use App\Http\Requests\EmitirFacturaRequest;
 use App\Http\Requests\FacturaBorradorRequest;
 use App\Http\Requests\ListarFacturasRequest;
 use App\Http\Requests\MetodoPagoRequest;
 use App\Http\Requests\ProductoRequest;
+use App\Http\Requests\RevertirPagoRequest;
 use App\Http\Requests\SerieFacturacionRequest;
 use App\Models\Animal;
 use App\Models\Cliente;
 use App\Models\EntregaLeche;
 use App\Models\Factura;
+use App\Models\Lote;
 use App\Models\MetodoPago;
+use App\Models\PagoFactura;
 use App\Models\Producto;
 use App\Models\SerieFacturacion;
 use App\Models\UnidadMedida;
@@ -38,10 +43,16 @@ class FacturacionController extends Controller
     public function show(Factura $factura): View
     {
         $factura->load(['cliente', 'serie']);
+        $pagos = $this->facturacion->pagosFactura($factura);
 
         return view('facturacion.detalle', [
             'factura' => $factura,
             'detalles' => $this->facturacion->detalleFactura($factura),
+            'pagos' => $pagos,
+            'revertidos' => $pagos->pluck('reversa_de_id')->filter()->flip(),
+            'cartera' => $this->facturacion->cartera($factura),
+            'metodos' => MetodoPago::where('estado', 1)->orderBy('nombre')->get(),
+            'lotes' => Lote::where('estado', 1)->orderBy('nombre')->get(['id', 'nombre']),
         ]);
     }
 
@@ -90,6 +101,32 @@ class FacturacionController extends Controller
         $emitida = $this->facturacion->emitir($request->user(), $factura->id, $request->validated('clave_emision'));
 
         return redirect()->route('facturacion.show', $emitida)->with('mensaje', "Factura {$emitida->numero_factura} emitida.");
+    }
+
+    public function cobrar(CobrarFacturaRequest $request, Factura $factura): RedirectResponse
+    {
+        $this->facturacion->cobrar($request->user(), $factura->id, $request->validated());
+
+        return redirect()->route('facturacion.show', $factura)->with('mensaje', 'Cobro registrado.');
+    }
+
+    public function revertirPago(RevertirPagoRequest $request, Factura $factura, PagoFactura $pago): RedirectResponse
+    {
+        $this->facturacion->revertirPago($request->user(), $factura->id, $pago->id, $request->validated());
+
+        return redirect()->route('facturacion.show', $factura)->with('mensaje', 'Reverso de cobro registrado.');
+    }
+
+    public function anular(AnularFacturaRequest $request, Factura $factura): RedirectResponse
+    {
+        $this->facturacion->anular(
+            $request->user(),
+            $factura->id,
+            $request->validated('motivo'),
+            $request->validated('lote_retorno_id')
+        );
+
+        return redirect()->route('facturacion.show', $factura)->with('mensaje', 'Factura anulada.');
     }
 
     public function clientes(Request $request): View

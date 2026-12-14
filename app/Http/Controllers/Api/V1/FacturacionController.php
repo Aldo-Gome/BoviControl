@@ -3,21 +3,26 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\AnularFacturaRequest;
 use App\Http\Requests\ClienteRequest;
+use App\Http\Requests\CobrarFacturaRequest;
 use App\Http\Requests\EmitirFacturaRequest;
 use App\Http\Requests\FacturaBorradorRequest;
 use App\Http\Requests\ListarFacturasRequest;
 use App\Http\Requests\MetodoPagoRequest;
 use App\Http\Requests\ProductoRequest;
+use App\Http\Requests\RevertirPagoRequest;
 use App\Http\Requests\SerieFacturacionRequest;
 use App\Http\Resources\ClienteResource;
 use App\Http\Resources\FacturaResource;
 use App\Http\Resources\MetodoPagoResource;
+use App\Http\Resources\PagoFacturaResource;
 use App\Http\Resources\ProductoResource;
 use App\Http\Resources\SerieFacturacionResource;
 use App\Models\Cliente;
 use App\Models\Factura;
 use App\Models\MetodoPago;
+use App\Models\PagoFactura;
 use App\Models\Producto;
 use App\Models\SerieFacturacion;
 use App\Services\Facturacion;
@@ -55,6 +60,44 @@ class FacturacionController extends Controller
     public function emitir(EmitirFacturaRequest $request, Factura $factura): FacturaResource
     {
         return $this->recursoFactura($this->facturacion->emitir($request->user(), $factura->id, $request->validated('clave_emision')));
+    }
+
+    public function anular(AnularFacturaRequest $request, Factura $factura): FacturaResource
+    {
+        return $this->recursoFactura($this->facturacion->anular(
+            $request->user(),
+            $factura->id,
+            $request->validated('motivo'),
+            $request->validated('lote_retorno_id')
+        ));
+    }
+
+    public function pagos(Factura $factura): AnonymousResourceCollection
+    {
+        return PagoFacturaResource::collection($this->facturacion->pagosFactura($factura));
+    }
+
+    public function pago(Factura $factura, PagoFactura $pago): PagoFacturaResource
+    {
+        abort_if((int) $pago->factura_id !== (int) $factura->id, 404);
+
+        return new PagoFacturaResource($pago->load('metodo'));
+    }
+
+    public function cobrar(CobrarFacturaRequest $request, Factura $factura): JsonResponse
+    {
+        $pago = $this->facturacion->cobrar($request->user(), $factura->id, $request->validated());
+
+        return (new PagoFacturaResource($pago))->response()->setStatusCode(201)
+            ->header('Location', route('api.v1.facturacion.pagos.show', [$factura, $pago]));
+    }
+
+    public function revertirPago(RevertirPagoRequest $request, Factura $factura, PagoFactura $pago): JsonResponse
+    {
+        $reverso = $this->facturacion->revertirPago($request->user(), $factura->id, $pago->id, $request->validated());
+
+        return (new PagoFacturaResource($reverso))->response()->setStatusCode(201)
+            ->header('Location', route('api.v1.facturacion.pagos.show', [$factura, $reverso]));
     }
 
     public function clientes(Request $request): AnonymousResourceCollection
@@ -153,6 +196,7 @@ class FacturacionController extends Controller
     {
         $factura->loadMissing(['cliente', 'serie']);
         $factura->setRelation('detalle', $this->facturacion->detalleFactura($factura));
+        $factura->setRelation('pagos', $this->facturacion->pagosFactura($factura));
 
         return new FacturaResource($factura);
     }

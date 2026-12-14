@@ -6238,7 +6238,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('metodo_fac', pm.response.json().data.id);"
                 ]
               }
             }
@@ -6714,6 +6715,256 @@
                 "exec": [
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "pm.test('Disponibles 20 L', () => pm.expect(pm.response.json().data.litros_disponibles).to.eql('20.000000'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar cobro parcial",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/facturas/{{factura_id}}/pagos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metodo_pago_id\": \"{{metodo_fac}}\",\n  \"monto\": \"100.00\",\n  \"referencia\": \"REC-PM\",\n  \"clave_operacion\": \"77777777-7777-4777-8777-777777777777\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('pago_fac', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar sobrepago (V12)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/facturas/{{factura_id}}/pagos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metodo_pago_id\": \"{{metodo_fac}}\",\n  \"monto\": \"100.00\",\n  \"clave_operacion\": \"88888888-8888-4888-8888-888888888888\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar anulación con cobro neto positivo (V12)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/facturas/{{factura_id}}/anular",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Con saldo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revertir cobro (V12)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/facturas/{{factura_id}}/pagos/{{pago_fac}}/reversos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Reverso PM\",\n  \"referencia\": \"NC-PM\",\n  \"clave_operacion\": \"99999999-9999-4999-8999-999999999999\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Tipo REVERSO', () => pm.expect(pm.response.json().data.tipo).to.eql('REVERSO'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar reverso repetido (V12)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/facturas/{{factura_id}}/pagos/{{pago_fac}}/reversos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Repetido\",\n  \"clave_operacion\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Anular factura emitida con cobro neto cero",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/facturas/{{factura_id}}/anular",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Anulación PM\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Estado ANULADA', () => pm.expect(pm.response.json().data.estado).to.eql('ANULADA'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar liberación de leche tras anulación",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/entregas-leche/{{entrega_fac}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Disponibles 30 L', () => pm.expect(pm.response.json().data.litros_disponibles).to.eql('30.000000'));"
                 ]
               }
             }

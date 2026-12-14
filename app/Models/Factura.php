@@ -26,4 +26,9 @@ class Factura extends Model
     {
         return $this->hasMany(DetalleFactura::class, 'factura_id');
     }
+
+    public function pagos(): HasMany
+    {
+        return $this->hasMany(PagoFactura::class, 'factura_id');
+    }
 }

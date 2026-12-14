@@ -6,7 +6,9 @@ use App\Models\Animal;
 use App\Models\Cliente;
 use App\Models\EntregaLeche;
 use App\Models\Factura;
+use App\Models\Lote;
 use App\Models\MetodoPago;
+use App\Models\PagoFactura;
 use App\Models\Producto;
 use App\Models\SerieFacturacion;
 use App\Models\UnidadMedida;
@@ -465,6 +467,283 @@ class Facturacion
                     'clave_emision' => $clave,
                     'total' => $factura->total,
                 ]
+            );
+
+            return $factura->load(['cliente', 'serie']);
+        }, 3);
+    }
+
+    public function pagosFactura(Factura $factura): Collection
+    {
+        return PagoFactura::with('metodo')
+            ->where('factura_id', $factura->id)
+            ->orderBy('fecha')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * @return array{cobros_netos: string, saldo_pendiente: string, estado_pago: string}
+     */
+    public function cartera(Factura $factura): array
+    {
+        $pagos = DB::table('pagos_facturas')
+            ->where('factura_id', $factura->id)
+            ->get(['tipo', 'monto']);
+
+        $neto = $pagos->reduce(function (BigDecimal $suma, $pago) {
+            return $pago->tipo === 'COBRO'
+                ? $suma->plus($pago->monto)
+                : $suma->minus($pago->monto);
+        }, BigDecimal::zero())->toScale(2);
+
+        $total = BigDecimal::of((string) $factura->total)->toScale(2);
+        $saldo = $total->minus($neto)->toScale(2);
+
+        $estadoPago = match (true) {
+            $factura->estado !== 'EMITIDA' => 'NO_APLICA',
+            $neto->isZero() => 'PENDIENTE',
+            $saldo->isPositive() => 'PARCIAL',
+            default => 'PAGADA',
+        };
+
+        return [
+            'cobros_netos' => (string) $neto,
+            'saldo_pendiente' => (string) $saldo,
+            'estado_pago' => $estadoPago,
+        ];
+    }
+
+    public function cobrar(User $actor, int $facturaId, array $datos): PagoFactura
+    {
+        $clave = strtolower($datos['clave_operacion']);
+
+        return DB::transaction(function () use ($actor, $facturaId, $datos, $clave) {
+            $this->autorizar($actor, 'operar');
+            $factura = Factura::lockForUpdate()->findOrFail($facturaId);
+            if ($factura->estado !== 'EMITIDA') {
+                $this->conflicto('estado', 'Solo se pueden registrar cobros en facturas emitidas.');
+            }
+
+            $existente = PagoFactura::where('clave_operacion', $clave)->sharedLock()->first();
+            if ($existente) {
+                if ((int) $existente->factura_id === $factura->id && $existente->tipo === 'COBRO') {
+                    return $existente->load('metodo');
+                }
+                $this->conflicto('clave_operacion', 'La clave de operación ya fue utilizada.');
+            }
+
+            if (! MetodoPago::whereKey($datos['metodo_pago_id'])->where('estado', 1)->sharedLock()->first(['id'])) {
+                throw ValidationException::withMessages(['metodo_pago_id' => 'Selecciona un método de pago activo.']);
+            }
+
+            $monto = BigDecimal::of((string) $datos['monto'])->toScale(2);
+            if (! $monto->isPositive()) {
+                throw ValidationException::withMessages(['monto' => 'El monto debe ser mayor que cero.']);
+            }
+
+            $pagos = DB::table('pagos_facturas')->where('factura_id', $factura->id)->sharedLock()->get(['tipo', 'monto']);
+            $neto = $pagos->reduce(
+                fn (BigDecimal $suma, $p) => $p->tipo === 'COBRO' ? $suma->plus($p->monto) : $suma->minus($p->monto),
+                BigDecimal::zero()
+            );
+            $saldo = BigDecimal::of((string) $factura->total)->minus($neto);
+            if ($monto->isGreaterThan($saldo)) {
+                $this->conflicto('monto', 'El monto supera el saldo pendiente de la factura.');
+            }
+
+            $pago = new PagoFactura;
+            $pago->forceFill([
+                'factura_id' => $factura->id,
+                'metodo_pago_id' => $datos['metodo_pago_id'],
+                'tipo' => 'COBRO',
+                'monto' => (string) $monto,
+                'fecha' => now('UTC')->format('Y-m-d H:i:s.u'),
+                'referencia' => $datos['referencia'] ?? null,
+                'motivo' => null,
+                'reversa_de_id' => null,
+                'clave_operacion' => $clave,
+                'created_by' => $actor->id,
+            ]);
+
+            try {
+                $pago->save();
+            } catch (UniqueConstraintViolationException) {
+                $this->conflicto('clave_operacion', 'La clave de operación ya fue utilizada.');
+            }
+
+            $this->auditoria->registrar(
+                'FACTURACION',
+                'COBRAR',
+                $actor,
+                'pagos_facturas',
+                $pago->id,
+                null,
+                $pago->only(['factura_id', 'metodo_pago_id', 'tipo', 'monto', 'referencia', 'clave_operacion'])
+            );
+
+            return $pago->load('metodo');
+        }, 3);
+    }
+
+    public function revertirPago(User $actor, int $facturaId, int $pagoId, array $datos): PagoFactura
+    {
+        $clave = strtolower($datos['clave_operacion']);
+
+        return DB::transaction(function () use ($actor, $facturaId, $pagoId, $datos, $clave) {
+            $this->autorizar($actor, 'administrar');
+            $factura = Factura::lockForUpdate()->findOrFail($facturaId);
+            if ($factura->estado !== 'EMITIDA') {
+                $this->conflicto('estado', 'Solo se pueden revertir cobros de facturas emitidas.');
+            }
+
+            $original = PagoFactura::where('factura_id', $factura->id)->lockForUpdate()->findOrFail($pagoId);
+            if ($original->tipo !== 'COBRO') {
+                $this->conflicto('tipo', 'Solo se pueden revertir asientos de cobro.');
+            }
+            if (PagoFactura::where('reversa_de_id', $original->id)->sharedLock()->exists()) {
+                $this->conflicto('reversa_de_id', 'Este cobro ya tiene un reverso registrado.');
+            }
+
+            $reverso = new PagoFactura;
+            $reverso->forceFill([
+                'factura_id' => $factura->id,
+                'metodo_pago_id' => $original->metodo_pago_id,
+                'tipo' => 'REVERSO',
+                'monto' => $original->monto,
+                'fecha' => now('UTC')->format('Y-m-d H:i:s.u'),
+                'referencia' => $datos['referencia'] ?? $original->referencia,
+                'motivo' => $datos['motivo'],
+                'reversa_de_id' => $original->id,
+                'clave_operacion' => $clave,
+                'created_by' => $actor->id,
+            ]);
+
+            try {
+                $reverso->save();
+            } catch (UniqueConstraintViolationException) {
+                $this->conflicto('clave_operacion', 'La clave de operación o el reverso ya fue registrado.');
+            }
+
+            $this->auditoria->registrar(
+                'FACTURACION',
+                'REVERTIR_PAGO',
+                $actor,
+                'pagos_facturas',
+                $reverso->id,
+                ['reversa_de_id' => $original->id],
+                $reverso->only(['factura_id', 'metodo_pago_id', 'tipo', 'monto', 'motivo', 'reversa_de_id', 'clave_operacion'])
+            );
+
+            return $reverso->load('metodo');
+        }, 3);
+    }
+
+    public function anular(User $actor, int $facturaId, string $motivo, ?int $loteRetornoId = null): Factura
+    {
+        return DB::transaction(function () use ($actor, $facturaId, $motivo, $loteRetornoId) {
+            $factura = Factura::lockForUpdate()->findOrFail($facturaId);
+            if ($factura->estado === 'ANULADA') {
+                $this->conflicto('estado', 'La factura ya se encuentra anulada.');
+            }
+
+            $ahora = now('UTC')->format('Y-m-d H:i:s.u');
+
+            if ($factura->estado === 'BORRADOR') {
+                $this->autorizar($actor, 'operar');
+                $cambios = [
+                    'estado' => 'ANULADA',
+                    'anulado_at' => $ahora,
+                    'anulado_by' => $actor->id,
+                    'motivo_anulacion' => $motivo,
+                ];
+                $factura->forceFill($cambios + ['updated_by' => $actor->id])->save();
+                $this->auditoria->registrar('FACTURACION', 'ANULAR_BORRADOR', $actor, 'facturas', $factura->id, ['estado' => 'BORRADOR'], $cambios);
+
+                return $factura->load(['cliente', 'serie']);
+            }
+
+            $this->autorizar($actor, 'administrar');
+
+            $pagos = DB::table('pagos_facturas')->where('factura_id', $factura->id)->sharedLock()->get(['tipo', 'monto']);
+            $neto = $pagos->reduce(
+                fn (BigDecimal $suma, $p) => $p->tipo === 'COBRO' ? $suma->plus($p->monto) : $suma->minus($p->monto),
+                BigDecimal::zero()
+            );
+            if (! $neto->isZero()) {
+                $this->conflicto('estado', 'No se puede anular una factura emitida con cobro neto positivo.');
+            }
+
+            $detalles = $this->filas($factura)->sharedLock()->get();
+            $animalIds = $detalles->whereNotNull('animal_id')->pluck('animal_id')->unique()->sort()->values();
+            $animales = $animalIds->isNotEmpty()
+                ? Animal::whereKey($animalIds->all())->where('estado', 'VENDIDO')
+                    ->orderBy('id')->lockForUpdate()->get()->keyBy('id')
+                : collect();
+            if ($animales->count() !== $animalIds->count()) {
+                $this->conflicto('detalles', 'Uno o más animales vendidos ya no están disponibles para retorno.');
+            }
+
+            $loteRetorno = null;
+            if ($loteRetornoId !== null) {
+                $loteRetorno = Lote::whereKey($loteRetornoId)->where('estado', 1)->lockForUpdate()->first();
+                if (! $loteRetorno) {
+                    throw ValidationException::withMessages(['lote_retorno_id' => 'Selecciona un lote de retorno activo.']);
+                }
+                if ($animalIds->isNotEmpty()) {
+                    $ocupados = DB::table('historial_lotes')->where('lote_id', $loteRetorno->id)
+                        ->whereNull('fecha_salida')->sharedLock()->count();
+                    if ($ocupados + $animalIds->count() > $loteRetorno->capacidad) {
+                        $this->conflicto('lote_retorno_id', 'El lote de retorno no tiene cupo suficiente.');
+                    }
+                }
+            }
+
+            $entregaIds = $detalles->whereNotNull('entrega_leche_id')->pluck('entrega_leche_id')->unique()->sort()->values();
+            if ($entregaIds->isNotEmpty()) {
+                EntregaLeche::whereKey($entregaIds->all())->orderBy('id')->lockForUpdate()->get(['id']);
+            }
+
+            DB::table('detalles_facturas')->where('factura_id', $factura->id)->update([
+                'aplicado' => 0,
+                'updated_at' => $ahora,
+            ]);
+
+            foreach ($animalIds as $animalId) {
+                DB::table('animales')->where('id', $animalId)->update([
+                    'estado' => 'ACTIVO',
+                    'updated_at' => $ahora,
+                    'updated_by' => $actor->id,
+                ]);
+                if ($loteRetorno) {
+                    DB::table('historial_lotes')->insert([
+                        'animal_id' => $animalId,
+                        'lote_id' => $loteRetorno->id,
+                        'fecha_ingreso' => $ahora,
+                        'fecha_salida' => null,
+                        'created_at' => $ahora,
+                        'updated_at' => $ahora,
+                        'created_by' => $actor->id,
+                    ]);
+                }
+            }
+
+            $cambios = [
+                'estado' => 'ANULADA',
+                'anulado_at' => $ahora,
+                'anulado_by' => $actor->id,
+                'motivo_anulacion' => $motivo,
+            ];
+            $factura->forceFill($cambios + ['updated_by' => $actor->id])->save();
+
+            $this->auditoria->registrar(
+                'FACTURACION',
+                'ANULAR',
+                $actor,
+                'facturas',
+                $factura->id,
+                ['estado' => 'EMITIDA'],
+                $cambios + ['lote_retorno_id' => $loteRetornoId]
             );
 
             return $factura->load(['cliente', 'serie']);

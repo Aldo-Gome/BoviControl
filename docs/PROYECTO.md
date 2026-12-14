@@ -16,7 +16,15 @@ Se validaron la instalación basal (`8b61485`), el acceso web con auditoría (`0
 
 Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores separados y una sola implementación de las reglas de negocio. La web conserva sesiones y CSRF. La API usará Bearer bajo `/api/v1/`. Eloquent, Form Requests, Policies, consultas y servicios serán comunes. Blade y los API Resources determinarán la presentación.
 
-**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. Los reversos de bodega quedaron en `55d0183`. El primer avance de alimentación y sanidad quedó en `3c8f288` y su anulación en `c2409dd`. El primer avance de producción lechera quedó en `a55020f` y su anulación en `2351055`. El primer avance de facturación quedó en `3f7a94a`. La emisión de facturas (16b) queda lista para revisión. Sigue cobros, reversos y anulación (16c).
+**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. Los reversos de bodega quedaron en `55d0183`. El primer avance de alimentación y sanidad quedó en `3c8f288` y su anulación en `c2409dd`. El primer avance de producción lechera quedó en `a55020f` y su anulación en `2351055`. Los avances 16a y 16b de facturación quedaron en `3f7a94a` y `e3c0540`. Cobros, reversos y anulación de facturas (16c) quedan listos para revisión. Sigue la conciliación final y evidencias de V13 (§2.12).
+
+### Facturación · cobros, reversos y anulación (16c)
+
+- Administrador y facturador registran cobros parciales o totales en facturas emitidas (`POST /facturacion/facturas/{factura}/pagos` y `/api/v1/facturacion/facturas/{factura}/pagos`) con `clave_operacion` UUID idempotente. Se rechaza sobrepago (`409`) y se derivan `cobros_netos`, `saldo_pendiente` y `estado_pago` (`PENDIENTE`, `PARCIAL`, `PAGADA`) sin columna duplicada.
+- Solo el administrador revierte cobros (`POST .../pagos/{pago}/reversos`), generando una contrapartida `REVERSO` única por original (`409` ante reverso repetido, V12).
+- La anulación de un borrador conserva el estado `ANULADA` y motivo sin asignar numeración. La anulación de una factura emitida exige administrador, cobro neto cero (`409` si hay saldo cobrado, V12) y motivo: marca `aplicado = 0` liberando litros de leche, retorna animales vendidos a `ACTIVO` (abriendo opcionalmente un nuevo intervalo en `lote_retorno_id` tras validar cupo) y conserva el número histórico para permitir reventa con nuevo comprobante (V10).
+- PHPUnit pasó 96 pruebas y 1584 aserciones (cubriendo V10 completo con retorno y reventa, V12 completo, Blade y reversión ante fallo simulado de auditoría). Newman `--facturacion` pasó 39 solicitudes y 94 aserciones y regresión 72/204, con 85 rutas API registradas y rollback confirmado.
+- Pendiente para cierre del proyecto: conciliación final, planes de ejecución (`EXPLAIN`) y evidencias de V13 y §2.12 del Word.
 
 ### Facturación · emisión de facturas (16b)
 

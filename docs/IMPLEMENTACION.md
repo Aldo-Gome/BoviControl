@@ -1,8 +1,8 @@
 # Plan de implementación
 
-## Tarea vigente · cobros, reversos y anulación de facturas (16c)
+## Tarea vigente · conciliación final y evidencias (V13 y §2.12)
 
-Tras el cierre y commit de la emisión (16b), implementar pagos parciales y totales, rechazo de sobrepago, reversos de cobro y anulación de borradores y facturas emitidas con liberación de leche y retorno físico de ganado en Blade, API y Postman, completando V10 y V12 antes de la conciliación final (V13).
+Tras el cierre y commit de la etapa 16c (cobros, reversos y anulación de facturas), ejecutar la conciliación final sin descuadres (inventario, leche, animales vendidos, cabecera de facturas y pagos netos), revisar planes de ejecución (`EXPLAIN`) y completar las evidencias de V13 y del apartado 2.12 del Word.
 
 Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas de aceptación y resultado esperado. Al terminar un avance, registrar resultados y pendientes y proponer un commit independiente para que el usuario lo realice. La revisión documental y las entregas parciales no equivalen al cierre del módulo.
 
@@ -24,6 +24,7 @@ Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas
 | 15b | Anulación de producción lechera | Validada en Blade, API y Postman. V08 completo con bloqueo de entregas facturadas y rollback. |
 | 16a | Facturación, catálogos y borradores | Clientes, productos, series, métodos y borradores HNL verificados en Blade, API y Postman. Falta emisión (16b) y cobros/anulación (16c). |
 | 16b | Emisión de facturas | Correlativo, congelamiento, aplicación de leche (V09), venta de ganado (V10) e idempotencia/rollback (V11) verificados. Falta cobros y anulación (16c). |
+| 16c | Cobros, reversos y anulación | Pagos parciales/totales, reversos (V12), anulación de borrador/emitida con retorno y reventa (V10) verificados en Blade, API y Postman. |
 
 ## Criterios de cierre por módulo
 

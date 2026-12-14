@@ -28,6 +28,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/facturas/{factura}', 'show')->whereNumber('factura')->name('facturas.show');
         Route::put('/facturas/{factura}', 'update')->whereNumber('factura')->name('facturas.update');
         Route::post('/facturas/{factura}/emitir', 'emitir')->whereNumber('factura')->name('facturas.emitir');
+        Route::post('/facturas/{factura}/anular', 'anular')->whereNumber('factura')->name('facturas.anular');
+        Route::get('/facturas/{factura}/pagos', 'pagos')->whereNumber('factura')->name('pagos.index');
+        Route::get('/facturas/{factura}/pagos/{pago}', 'pago')->whereNumber(['factura', 'pago'])->name('pagos.show');
+        Route::post('/facturas/{factura}/pagos', 'cobrar')->whereNumber('factura')->name('pagos.store');
+        Route::post('/facturas/{factura}/pagos/{pago}/reversos', 'revertirPago')
+            ->whereNumber(['factura', 'pago'])->can('administrar', Factura::class)->name('pagos.revertir');
         Route::get('/clientes', 'clientes')->name('clientes.index');
         Route::post('/clientes', 'crearCliente')->name('clientes.store');
         Route::get('/clientes/{cliente}', 'cliente')->whereNumber('cliente')->name('clientes.show');
