@@ -1,6 +1,6 @@
 # Infraestructura REST y Sanctum
 
-Estado del 13 de diciembre de 2026. Implementación verificada hasta la etapa 10. Queda pendiente la colección de la etapa 11. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
+Estado del 13 de diciembre de 2026. Implementación verificada hasta la etapa 11 con Newman. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
 
 ## 4–5 · Infraestructura implementada
 
@@ -96,7 +96,7 @@ Los filtros son opcionales. `buscar` busca coincidencias en nombre, usuario o co
 
 La contraseña nueva requiere confirmación, mínimo 12 caracteres, máximo 72 bytes y ser distinta de la actual al cambiarla. Los campos de credenciales se leen solo del cuerpo. Evitar incluirlos en consultas, ejemplos exportados o registros.
 
-Además de 401 y 429, se espera 403 al carecer del permiso, 404 para una cuenta o rol inexistente, 409 al intentar dejar el sistema sin administrador activo y 422 ante errores de validación. El conjunto de pruebas de acceso, autenticación y [administración](../tests/Feature/Api/V1/UsuariosTest.php) cubre V03. Las evidencias de Postman siguen pendientes.
+Además de 401 y 429, se espera 403 al carecer del permiso, 404 para una cuenta o rol inexistente, 409 al intentar dejar el sistema sin administrador activo y 422 ante errores de validación. El conjunto de pruebas de acceso, autenticación y [administración](../tests/Feature/Api/V1/UsuariosTest.php) cubre V03. La colección de la etapa 11 incluye estos flujos.
 
 ## 10 · Animales y catálogos
 
@@ -125,12 +125,8 @@ Son opcionales `alias`, `fecha_nacimiento` (AAAA-MM-DD), `peso_inicial_kg` posit
 
 Además de 401, 403 y 429, se espera 404 para recursos ausentes, tipos desconocidos o bajas, 409 ante conflictos de estado o restricciones de una categoría asignada y 422 por datos inválidos, incluidos ciclos, modificación del arete o falta de motivo. Ver [pruebas API](../tests/Feature/Api/V1/HatoTest.php) y [pruebas Blade](../tests/Feature/HatoTest.php).
 
-## 11 · Cierre de acceso y hato antes de lotes
+## 11 · Colección de Postman validada con Newman
 
-| Avance y objetivo | Archivos previstos y dependencias | Riesgo y aceptación esperada |
-| --- | --- | --- |
-| 11. Evidencias de Postman | Tras validar las rutas anteriores, colección y plantilla de entorno en `postman/`, con instrucciones de ejecución | Importar en un entorno limpio, ejecutar solo contra pruebas y verificar respuestas y ausencia de secretos en archivos exportados |
+La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 21 rutas publicadas, ocho carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
 
-La colección se llamará **BoviControl API - ISC305**. Organizar por autenticación, usuarios, roles, animales y catálogos. Añadir después cada módulo con su entrega. Usar una URL base de pruebas, variables locales para credenciales y token temporal, autenticación Bearer heredada salvo login, ejemplos ficticios, captura del token al ingresar y limpieza al salir.
-
-Comprobar 200 en consultas, 201 en altas, 204 al cerrar sesión, 401 sin credenciales válidas, 403 sin permiso, 404 para recursos inexistentes, 409 en conflictos de negocio, 422 para validación y 429 por exceso de solicitudes, según corresponda. Registrar resultados reproducibles sin guardar secretos. No iniciar potreros hasta revisar la colección, la suite de ambos canales y los criterios de cierre del plan.
+El flujo captura el Bearer en memoria, usa una segunda cuenta para revocaciones y comprueba que el token cerrado deja de funcionar. Incluye 200, 201, 204, 401, 403, 404, 409, 422 y 429. Los siete intentos de login se ejecutan en orden dentro de la misma ventana. El límite de 60 solicitudes protegidas se verifica en PHPUnit. Agregar a cada módulo sus casos antes del cierre. Ver [resultados y límites de la validación](PROYECTO.md).

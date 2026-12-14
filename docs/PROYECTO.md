@@ -16,7 +16,14 @@ Se validaron la instalación basal (`8b61485`), el acceso web con auditoría (`0
 
 Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores separados y una sola implementación de las reglas de negocio. La web conserva sesiones y CSRF. La API usará Bearer bajo `/api/v1/`. Eloquent, Form Requests, Policies, consultas y servicios serán comunes. Blade y los API Resources determinarán la presentación.
 
-**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. Etapa 10 lista para revisión. Sigue la colección de Postman de la etapa 11 del [plan de API](API.md).
+**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Etapa 11 lista para revisión y commit del usuario. Sigue la planificación de potreros y lotes.
+
+### Postman · etapa 11
+
+- La [colección BoviControl API - ISC305](../postman/README.md) cubre las 21 rutas de API cotejadas con `route:list`. Incluye ocho carpetas, 12 ejemplos ficticios y una plantilla sin valores. Se revisaron las referencias a contraseñas y Bearer. No se guardaron tokens de ejecución.
+- El 13 de diciembre se importaron los JSON con Newman 6.2.1. Pasaron 58 solicitudes y 169 aserciones en modo automático y de nuevo desde otro proceso Newman conectado al modo `--postman`. Se observaron 200, 201, 204, 401, 403, 404, 409, 422 y 429. Se corrigió una aserción inicial que confundía el nombre del campo de validación `errors.password` con una credencial.
+- Se verificó `bovicontrol_testing` y la reversión de la transacción en cada ejecución. PHPUnit pasó 53 pruebas con 815 aserciones. Quedaron ocho migraciones, tres roles, cinco unidades y cero filas en las otras tablas controladas. Se validaron la sintaxis de Node y PHP y el formato Pint del adaptador. No se ejecutaron migraciones ni seeders.
+- Postman Desktop no estaba instalado. Para obtener capturas de la interfaz, importar ambos JSON y ejecutar el Runner con el [procedimiento local](../postman/README.md). La evidencia automatizada cubre el kernel HTTP, sin probar un despliegue externo. Persisten el cotejo de las guías académicas originales y las pruebas de concurrencia independientes ya señaladas.
 
 ### Animales y catálogos en Blade y API · etapa 10
 
@@ -46,7 +53,7 @@ Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores 
 - El 13 de diciembre PHPUnit pasó 34 pruebas con 507 aserciones. Se comprobaron los tres orígenes, intentos de suplantar datos de auditoría, expiración, cierre individual, revocación por cada causa, conservación de tokens ajenos y reversión ante fallos de auditoría. Se intercaló una desactivación y reactivación entre la lectura y el bloqueo en una misma conexión. Queda por comprobar la concurrencia con conexiones independientes.
 - Antes y después de la suite se observaron ocho migraciones, tres roles, cinco unidades y cero usuarios, tokens, auditorías y registros del hato. No se modificaron las referencias ni las migraciones existentes.
 
-Para cerrar acceso y hato con los [criterios nuevos](IMPLEMENTACION.md) falta validar la colección de Postman. Potreros y lotes esperan ese cierre.
+La validación de Postman prevista para acceso y hato se realizó en la etapa 11. Ver los [criterios de cierre](IMPLEMENTACION.md).
 
 ### Infraestructura REST y Sanctum · etapas 4–5
 
