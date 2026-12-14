@@ -5,12 +5,14 @@ use App\Http\Controllers\Api\V1\AutenticacionController;
 use App\Http\Controllers\Api\V1\BitacoraController;
 use App\Http\Controllers\Api\V1\BodegaController;
 use App\Http\Controllers\Api\V1\CatalogoHatoController;
+use App\Http\Controllers\Api\V1\FacturacionController;
 use App\Http\Controllers\Api\V1\LoteController;
 use App\Http\Controllers\Api\V1\ProduccionLecheController;
 use App\Http\Controllers\Api\V1\UsuarioController;
 use App\Models\Animal;
 use App\Models\Bitacora;
 use App\Models\EntregaLeche;
+use App\Models\Factura;
 use App\Models\Insumo;
 use App\Models\Lote;
 use App\Models\User;
@@ -19,6 +21,31 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('/', fn () => response()->json(['data' => ['version' => 'v1']]))->name('version');
     Route::post('/login', [AutenticacionController::class, 'login'])->middleware('throttle:api-login')->name('login');
+
+    Route::prefix('facturacion')->name('facturacion.')->middleware('api.privada')->can('operar', Factura::class)->controller(FacturacionController::class)->group(function () {
+        Route::get('/facturas', 'index')->name('facturas.index');
+        Route::post('/facturas', 'store')->name('facturas.store');
+        Route::get('/facturas/{factura}', 'show')->whereNumber('factura')->name('facturas.show');
+        Route::put('/facturas/{factura}', 'update')->whereNumber('factura')->name('facturas.update');
+        Route::get('/clientes', 'clientes')->name('clientes.index');
+        Route::post('/clientes', 'crearCliente')->name('clientes.store');
+        Route::get('/clientes/{cliente}', 'cliente')->whereNumber('cliente')->name('clientes.show');
+        Route::patch('/clientes/{cliente}', 'actualizarCliente')->whereNumber('cliente')->name('clientes.update');
+        Route::get('/productos', 'productos')->name('productos.index');
+        Route::get('/productos/{producto}', 'producto')->whereNumber('producto')->name('productos.show');
+        Route::get('/metodos-pago', 'metodos')->name('metodos.index');
+        Route::get('/metodos-pago/{metodo}', 'metodo')->whereNumber('metodo')->name('metodos.show');
+        Route::get('/series', 'series')->name('series.index');
+        Route::get('/series/{serie}', 'serie')->whereNumber('serie')->name('series.show');
+        Route::can('administrar', Factura::class)->group(function () {
+            Route::post('/productos', 'crearProducto')->name('productos.store');
+            Route::patch('/productos/{producto}', 'actualizarProducto')->whereNumber('producto')->name('productos.update');
+            Route::post('/metodos-pago', 'crearMetodo')->name('metodos.store');
+            Route::patch('/metodos-pago/{metodo}', 'actualizarMetodo')->whereNumber('metodo')->name('metodos.update');
+            Route::post('/series', 'crearSerie')->name('series.store');
+            Route::patch('/series/{serie}', 'actualizarSerie')->whereNumber('serie')->name('series.update');
+        });
+    });
 
     Route::prefix('entregas-leche')->middleware('api.privada')->can('operar', EntregaLeche::class)->controller(ProduccionLecheController::class)->group(function () {
         Route::get('/', 'index')->name('leche.index');

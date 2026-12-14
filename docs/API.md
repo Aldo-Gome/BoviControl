@@ -1,6 +1,6 @@
 # Infraestructura REST y Sanctum
 
-Estado del 13 de diciembre de 2026. Implementación verificada hasta la anulación de producción lechera. Las dos carreras de V04 se comprobaron en MySQL aislado. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
+Estado del 13 de diciembre de 2026. Implementación verificada hasta el primer avance de facturación académica. Las dos carreras de V04 se comprobaron en MySQL aislado. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
 
 ## 4–5 · Infraestructura implementada
 
@@ -127,7 +127,7 @@ Además de 401, 403 y 429, se espera 404 para recursos ausentes, tipos desconoci
 
 ## 11 · Colección de Postman validada con Newman
 
-La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 59 rutas Laravel publicadas, doce carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
+La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 79 rutas Laravel publicadas, trece carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
 
 El flujo captura el Bearer en memoria, usa una segunda cuenta para revocaciones y comprueba que el token cerrado deja de funcionar. Incluye 200, 201, 204, 401, 403, 404, 409, 422 y 429. Los siete intentos de login se ejecutan en orden dentro de la misma ventana. El límite de 60 solicitudes protegidas se verifica en PHPUnit. Agregar a cada módulo sus casos antes del cierre. Ver [resultados y límites de la validación](PROYECTO.md).
 
@@ -222,3 +222,22 @@ Base `/api/v1/entregas-leche`. Administrador y operador pueden consultar, regist
 Enviar `fecha` (`AAAA-MM-DD`), `lote_id`, `turno` (`AM` o `PM`) y `detalles` con `animal_id` y `litros_producidos` decimal positivo de hasta seis decimales. El servidor evalúa la pertenencia al lote en `historial_lotes` (`[ingreso, salida)`) según los cortes configurados en `America/Tegucigalpa` (`AM` `05:00:00`, `PM` `15:00:00`). Solo se admiten vacas activas (`sexo = H`, `estado = ACTIVO`) con `fecha_nacimiento <= fecha` si se conoce.
 
 Confirmar exige al menos un detalle, revalida lote, vacas y pertenencia bajo bloqueo, y rechaza con 409 si la entrega no es borrador, si una vaca ya figura en otra entrega confirmada del mismo día y turno, o si la clave ya se utilizó. Una entrega vigente duplicada en `(lote_id, fecha, turno)` también devuelve 409. Las validaciones de entrada devuelven 422. Ejecutar `node postman/validar.cjs --leche` para comprobar el flujo en Postman.
+
+## 16a · Facturación académica (catálogos y borradores)
+
+Base `/api/v1/facturacion`. Administrador y facturador operan clientes y borradores; el operador recibe 403. Solo el administrador crea o edita productos, métodos de pago y series de facturación.
+
+| Método y ruta | Operación |
+| --- | --- |
+| GET `/clientes`, GET `/clientes/{cliente}` | 200 con lista paginada o ficha del cliente. |
+| POST `/clientes`, PATCH `/clientes/{cliente}` | 201 con Location o 200. |
+| GET `/productos`, GET `/productos/{producto}` | 200 con lista paginada o ficha del producto. |
+| POST `/productos`, PATCH `/productos/{producto}` | 201 con Location o 200 (solo administrador). |
+| GET `/metodos-pago`, GET `/metodos-pago/{metodo}` | 200 con lista paginada o detalle. |
+| POST `/metodos-pago`, PATCH `/metodos-pago/{metodo}` | 201 con Location o 200 (solo administrador). |
+| GET `/series`, GET `/series/{serie}` | 200 con lista paginada o detalle. |
+| POST `/series`, PATCH `/series/{serie}` | 201 con Location o 200 (solo administrador). |
+| GET `/facturas`, GET `/facturas/{factura}` | 200 con lista paginada o detalle con líneas calculadas. |
+| POST `/facturas`, PUT `/facturas/{factura}` | 201 con Location o 200. Crea o reemplaza borrador en HNL. |
+
+Ejecutar `node postman/validar.cjs --facturacion` para comprobar el flujo en Postman.

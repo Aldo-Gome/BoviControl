@@ -16,7 +16,16 @@ Se validaron la instalación basal (`8b61485`), el acceso web con auditoría (`0
 
 Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores separados y una sola implementación de las reglas de negocio. La web conserva sesiones y CSRF. La API usará Bearer bajo `/api/v1/`. Eloquent, Form Requests, Policies, consultas y servicios serán comunes. Blade y los API Resources determinarán la presentación.
 
-**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. Los reversos de bodega quedaron en `55d0183`. El primer avance de alimentación y sanidad quedó en `3c8f288` y su anulación en `c2409dd`. El primer avance de producción lechera quedó en `a55020f`. La anulación de producción lechera queda lista para revisión. Sigue facturación académica.
+**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. Los reversos de bodega quedaron en `55d0183`. El primer avance de alimentación y sanidad quedó en `3c8f288` y su anulación en `c2409dd`. El primer avance de producción lechera quedó en `a55020f` y su anulación en `2351055`. El primer avance de facturación académica (16a) queda listo para revisión. Sigue la emisión de facturas (16b).
+
+### Facturación académica · primer avance (catálogos y borradores)
+
+- Administrador y facturador operan clientes y borradores de factura en Blade (`/facturacion`) y API (`/api/v1/facturacion`); el operador recibe `403`. Solo el administrador gestiona productos, métodos de pago y series de facturación.
+- Los productos de leche exigen unidad `L` y los de ganado `UND` o `KG`; no se permite cambiar tipo ni unidad si el producto ya tiene líneas en `detalles_facturas` (`409`). Las series bloquean la edición del prefijo una vez utilizadas (`409`).
+- Los borradores calculan importes por línea en HNL con `RoundingMode::HalfUp` (`subtotal = ROUND(cantidad × precio, 2)`, `impuesto = ROUND((subtotal − descuento) × tasa, 2)`, `total = subtotal − descuento + impuesto`), reproducen el ejemplo exacto de §2.6 (`12.500000 L × 18.0000`, descuento `5.00`, tasa `0.100000` → total `242.00`), validan disponibilidad actual de leche sin reservar litros y exigen cantidad `1` en ganado por cabeza (`UND`).
+- PHPUnit pasó 88 pruebas y 1449 aserciones en `bovicontrol_testing`, cubriendo permisos, reglas de catálogos, cálculo decimal de §2.6, combinaciones leche/ganado, Blade y reversión ante fallo simulado de auditoría.
+- Newman pasó 27 solicitudes y 63 aserciones en `--facturacion` (`200, 201, 204, 401, 404, 409, 422`) y 72/204 en regresión, con 79 rutas API registradas y rollback confirmado.
+- Pendiente para 16b: emisión transaccional de facturas (asignación de correlativo y número, congelamiento, `aplicado = 1`, venta de ganado con cierre de ubicación y V09–V11); para 16c: cobros, reversos y anulación (V12 y retorno de V10); y cierre con V13.
 
 ### Producción lechera · anulación
 

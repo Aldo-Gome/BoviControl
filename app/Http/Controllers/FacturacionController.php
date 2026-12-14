@@ -1,0 +1,162 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\ClienteRequest;
+use App\Http\Requests\FacturaBorradorRequest;
+use App\Http\Requests\ListarFacturasRequest;
+use App\Http\Requests\MetodoPagoRequest;
+use App\Http\Requests\ProductoRequest;
+use App\Http\Requests\SerieFacturacionRequest;
+use App\Models\Animal;
+use App\Models\Cliente;
+use App\Models\EntregaLeche;
+use App\Models\Factura;
+use App\Models\MetodoPago;
+use App\Models\Producto;
+use App\Models\SerieFacturacion;
+use App\Models\UnidadMedida;
+use App\Services\Facturacion;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class FacturacionController extends Controller
+{
+    public function __construct(private Facturacion $facturacion) {}
+
+    public function index(ListarFacturasRequest $request): View
+    {
+        return view('facturacion.index', [
+            'lista' => $this->facturacion->listarFacturas($request->validated()),
+            'filtros' => $request->validated(),
+            'clientes' => Cliente::orderBy('nombre')->get(['id', 'nombre']),
+        ]);
+    }
+
+    public function show(Factura $factura): View
+    {
+        $factura->load(['cliente', 'serie']);
+
+        return view('facturacion.detalle', [
+            'factura' => $factura,
+            'detalles' => $this->facturacion->detalleFactura($factura),
+        ]);
+    }
+
+    public function formulario(?Factura $factura = null): View
+    {
+        abort_if($factura && $factura->estado !== 'BORRADOR', 409);
+
+        $detalles = $factura ? $this->facturacion->detalleFactura($factura)->map(fn ($d) => [
+            'producto_id' => $d->producto_id,
+            'animal_id' => $d->animal_id,
+            'entrega_leche_id' => $d->entrega_leche_id,
+            'descripcion' => $d->descripcion,
+            'cantidad' => $d->cantidad,
+            'precio_unitario' => $d->precio_unitario,
+            'descuento' => $d->descuento,
+            'tasa_impuesto' => $d->tasa_impuesto,
+        ])->all() : [];
+
+        return view('facturacion.formulario', [
+            'factura' => $factura,
+            'detalles' => $detalles,
+            'series' => SerieFacturacion::where('estado', 1)->orderBy('prefijo')->get(),
+            'clientes' => Cliente::where('estado', 1)->orderBy('nombre')->get(),
+            'productos' => Producto::with('unidad')->where('estado', 1)->orderBy('nombre')->get(),
+            'animales' => Animal::where('estado', 'ACTIVO')->orderBy('arete')->get(['id', 'arete', 'alias']),
+            'entregas' => EntregaLeche::with('lote')->where('estado', 'CONFIRMADA')->orderByDesc('fecha')->orderByDesc('id')->get(),
+        ]);
+    }
+
+    public function store(FacturaBorradorRequest $request): RedirectResponse
+    {
+        $factura = $this->facturacion->guardarBorrador($request->user(), $request->validated());
+
+        return redirect()->route('facturacion.show', $factura)->with('mensaje', 'Borrador de factura registrado.');
+    }
+
+    public function update(FacturaBorradorRequest $request, Factura $factura): RedirectResponse
+    {
+        $this->facturacion->guardarBorrador($request->user(), $request->validated(), $factura->id);
+
+        return redirect()->route('facturacion.show', $factura)->with('mensaje', 'Borrador de factura actualizado.');
+    }
+
+    public function clientes(Request $request): View
+    {
+        $filtros = $request->only(['buscar', 'estado']);
+
+        return view('facturacion.clientes', [
+            'lista' => $this->facturacion->listarClientes($filtros),
+            'filtros' => $filtros,
+        ]);
+    }
+
+    public function crearCliente(ClienteRequest $request): RedirectResponse
+    {
+        $this->facturacion->guardarCliente($request->user(), $request->validated());
+
+        return redirect()->route('facturacion.clientes')->with('mensaje', 'Cliente registrado.');
+    }
+
+    public function actualizarCliente(ClienteRequest $request, Cliente $cliente): RedirectResponse
+    {
+        $this->facturacion->guardarCliente($request->user(), $request->validated(), $cliente);
+
+        return redirect()->route('facturacion.clientes')->with('mensaje', 'Cliente actualizado.');
+    }
+
+    public function catalogos(): View
+    {
+        return view('facturacion.catalogos', [
+            'productos' => Producto::with('unidad')->orderBy('nombre')->get(),
+            'metodos' => MetodoPago::orderBy('nombre')->get(),
+            'series' => SerieFacturacion::orderBy('prefijo')->get(),
+            'unidades' => UnidadMedida::whereIn('codigo', ['L', 'UND', 'KG'])->where('estado', 1)->orderBy('codigo')->get(),
+        ]);
+    }
+
+    public function crearProducto(ProductoRequest $request): RedirectResponse
+    {
+        $this->facturacion->guardarProducto($request->user(), $request->validated());
+
+        return redirect()->route('facturacion.catalogos')->with('mensaje', 'Producto registrado.');
+    }
+
+    public function actualizarProducto(ProductoRequest $request, Producto $producto): RedirectResponse
+    {
+        $this->facturacion->guardarProducto($request->user(), $request->validated(), $producto);
+
+        return redirect()->route('facturacion.catalogos')->with('mensaje', 'Producto actualizado.');
+    }
+
+    public function crearMetodo(MetodoPagoRequest $request): RedirectResponse
+    {
+        $this->facturacion->guardarMetodoPago($request->user(), $request->validated());
+
+        return redirect()->route('facturacion.catalogos')->with('mensaje', 'Método de pago registrado.');
+    }
+
+    public function actualizarMetodo(MetodoPagoRequest $request, MetodoPago $metodo): RedirectResponse
+    {
+        $this->facturacion->guardarMetodoPago($request->user(), $request->validated(), $metodo);
+
+        return redirect()->route('facturacion.catalogos')->with('mensaje', 'Método de pago actualizado.');
+    }
+
+    public function crearSerie(SerieFacturacionRequest $request): RedirectResponse
+    {
+        $this->facturacion->guardarSerie($request->user(), $request->validated());
+
+        return redirect()->route('facturacion.catalogos')->with('mensaje', 'Serie registrada.');
+    }
+
+    public function actualizarSerie(SerieFacturacionRequest $request, SerieFacturacion $serie): RedirectResponse
+    {
+        $this->facturacion->guardarSerie($request->user(), $request->validated(), $serie);
+
+        return redirect()->route('facturacion.catalogos')->with('mensaje', 'Serie actualizada.');
+    }
+}

@@ -1,8 +1,8 @@
 # Plan de implementación
 
-## Tarea vigente · facturación académica de leche y ganado
+## Tarea vigente · emisión de facturas (16b)
 
-Tras el cierre y commit de la etapa 15b (anulación de producción lechera), iniciar el módulo de facturación académica en HNL (clientes, productos, métodos de pago, series, borradores, emisión, cobros, reversos y anulación) en Blade, API y Postman, cubriendo V09–V12 y manteniendo la trazabilidad de leche y ganado.
+Tras el cierre y commit del primer avance de facturación (16a), implementar la emisión transaccional de facturas en Blade, API y Postman con bloqueos en orden estable (factura, serie, animales y entregas), asignación de correlativo, congelamiento de cliente y líneas, aplicación de leche y venta de ganado con cierre de ubicación, cubriendo V09, venta de V10 y V11.
 
 Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas de aceptación y resultado esperado. Al terminar un avance, registrar resultados y pendientes y proponer un commit independiente para que el usuario lo realice. La revisión documental y las entregas parciales no equivalen al cierre del módulo.
 
@@ -22,6 +22,7 @@ Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas
 | 14b | Anulación de bitácoras | Validada en Blade, API y Postman. V06 completo con contrapartidas exactas y rollback. |
 | 15a | Producción lechera, primer avance | Borradores, consulta, disponibilidad derivada y confirmación en Blade, API y Postman. Falta anulación en 15b. |
 | 15b | Anulación de producción lechera | Validada en Blade, API y Postman. V08 completo con bloqueo de entregas facturadas y rollback. |
+| 16a | Facturación, catálogos y borradores | Clientes, productos, series, métodos y borradores HNL verificados en Blade, API y Postman. Falta emisión (16b) y cobros/anulación (16c). |
 
 ## Criterios de cierre por módulo
 

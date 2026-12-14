@@ -1,0 +1,454 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Animal;
+use App\Models\Cliente;
+use App\Models\EntregaLeche;
+use App\Models\Factura;
+use App\Models\MetodoPago;
+use App\Models\Producto;
+use App\Models\SerieFacturacion;
+use App\Models\UnidadMedida;
+use App\Models\User;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+
+class Facturacion
+{
+    public function __construct(
+        private Auditoria $auditoria,
+        private ProduccionLeche $leche
+    ) {}
+
+    public function listarClientes(array $filtros): LengthAwarePaginator
+    {
+        $consulta = Cliente::query();
+        if (isset($filtros['buscar'])) {
+            $patron = '%'.addcslashes($filtros['buscar'], '\\%_').'%';
+            $consulta->where(fn ($q) => $q->whereLike('nombre', $patron)
+                ->orWhereLike('identidad', $patron)
+                ->orWhereLike('rtn', $patron));
+        }
+        if (isset($filtros['estado'])) {
+            $consulta->where('estado', (int) $filtros['estado']);
+        }
+
+        return $consulta->orderBy('nombre')->paginate(15)->appends($filtros);
+    }
+
+    public function guardarCliente(User $actor, array $datos, ?Cliente $cliente = null): Cliente
+    {
+        return DB::transaction(function () use ($actor, $datos, $cliente) {
+            $this->autorizar($actor, 'operar');
+            $actual = $cliente ? Cliente::lockForUpdate()->findOrFail($cliente->id) : new Cliente;
+            $campos = ['nombre', 'identidad', 'rtn', 'telefono', 'email', 'direccion', 'estado'];
+            $antes = $cliente ? $actual->only($campos) : null;
+            $limpios = Arr::only($datos, $campos);
+            if (! $cliente && ! array_key_exists('estado', $limpios)) {
+                $limpios['estado'] = true;
+            }
+            if (! $limpios) {
+                throw ValidationException::withMessages(['nombre' => 'Indica los campos que deseas modificar.']);
+            }
+            try {
+                $actual->forceFill($limpios + [$cliente ? 'updated_by' : 'created_by' => $actor->id])->save();
+            } catch (UniqueConstraintViolationException) {
+                throw ValidationException::withMessages(['identidad' => 'La identidad o el RTN ya están registrados.']);
+            }
+            $actual->refresh();
+            $this->auditoria->registrar(
+                'FACTURACION',
+                $cliente ? 'ACTUALIZAR_CLIENTE' : 'CREAR_CLIENTE',
+                $actor,
+                'clientes',
+                $actual->id,
+                $antes,
+                $actual->only($campos)
+            );
+
+            return $actual;
+        }, 3);
+    }
+
+    public function listarProductos(array $filtros): LengthAwarePaginator
+    {
+        $consulta = Producto::query()->with('unidad');
+        if (isset($filtros['buscar'])) {
+            $patron = '%'.addcslashes($filtros['buscar'], '\\%_').'%';
+            $consulta->where(fn ($q) => $q->whereLike('codigo', $patron)->orWhereLike('nombre', $patron));
+        }
+        if (isset($filtros['tipo'])) {
+            $consulta->where('tipo', $filtros['tipo']);
+        }
+        if (isset($filtros['estado'])) {
+            $consulta->where('estado', (int) $filtros['estado']);
+        }
+
+        return $consulta->orderBy('nombre')->paginate(15)->appends($filtros);
+    }
+
+    public function guardarProducto(User $actor, array $datos, ?Producto $producto = null): Producto
+    {
+        return DB::transaction(function () use ($actor, $datos, $producto) {
+            $this->autorizar($actor, 'administrar');
+            $actual = $producto ? Producto::lockForUpdate()->findOrFail($producto->id) : new Producto;
+            $campos = ['codigo', 'nombre', 'tipo', 'unidad_medida_id', 'precio', 'estado'];
+            $antes = $producto ? $actual->only($campos) : null;
+            $limpios = Arr::only($datos, $campos);
+            if (! $limpios) {
+                throw ValidationException::withMessages(['nombre' => 'Indica los campos que deseas modificar.']);
+            }
+
+            if ($producto && (isset($limpios['tipo']) && $limpios['tipo'] !== $actual->tipo
+                || isset($limpios['unidad_medida_id']) && (int) $limpios['unidad_medida_id'] !== (int) $actual->unidad_medida_id)) {
+                if (DB::table('detalles_facturas')->where('producto_id', $actual->id)->sharedLock()->exists()) {
+                    $this->conflicto('tipo', 'No se puede cambiar el tipo ni la unidad de un producto ya utilizado en facturas.');
+                }
+            }
+
+            $tipo = $limpios['tipo'] ?? $actual->tipo;
+            $unidadId = (int) ($limpios['unidad_medida_id'] ?? $actual->unidad_medida_id);
+            $unidad = UnidadMedida::whereKey($unidadId)->where('estado', 1)->sharedLock()->first();
+            if (! $unidad) {
+                throw ValidationException::withMessages(['unidad_medida_id' => 'Selecciona una unidad activa.']);
+            }
+            if ($tipo === 'LECHE' && $unidad->codigo !== 'L') {
+                throw ValidationException::withMessages(['unidad_medida_id' => 'Los productos de leche deben usar la unidad L.']);
+            }
+            if ($tipo === 'GANADO' && ! in_array($unidad->codigo, ['UND', 'KG'], true)) {
+                throw ValidationException::withMessages(['unidad_medida_id' => 'Los productos de ganado deben usar UND o KG.']);
+            }
+
+            if (isset($limpios['precio'])) {
+                $limpios['precio'] = (string) BigDecimal::of((string) $limpios['precio'])->toScale(4);
+            }
+            if (! $producto && ! array_key_exists('estado', $limpios)) {
+                $limpios['estado'] = true;
+            }
+
+            try {
+                $actual->forceFill($limpios + [$producto ? 'updated_by' : 'created_by' => $actor->id])->save();
+            } catch (UniqueConstraintViolationException) {
+                throw ValidationException::withMessages(['codigo' => 'El código de producto ya está registrado.']);
+            }
+            $actual->refresh()->load('unidad');
+            $this->auditoria->registrar(
+                'FACTURACION',
+                $producto ? 'ACTUALIZAR_PRODUCTO' : 'CREAR_PRODUCTO',
+                $actor,
+                'productos',
+                $actual->id,
+                $antes,
+                $actual->only($campos)
+            );
+
+            return $actual;
+        }, 3);
+    }
+
+    public function guardarMetodoPago(User $actor, array $datos, ?MetodoPago $metodo = null): MetodoPago
+    {
+        return DB::transaction(function () use ($actor, $datos, $metodo) {
+            $this->autorizar($actor, 'administrar');
+            $actual = $metodo ? MetodoPago::lockForUpdate()->findOrFail($metodo->id) : new MetodoPago;
+            $campos = ['codigo', 'nombre', 'estado'];
+            $antes = $metodo ? $actual->only($campos) : null;
+            $limpios = Arr::only($datos, $campos);
+            if (! $limpios) {
+                throw ValidationException::withMessages(['nombre' => 'Indica los campos que deseas modificar.']);
+            }
+            if (! $metodo && ! array_key_exists('estado', $limpios)) {
+                $limpios['estado'] = true;
+            }
+            try {
+                $actual->forceFill($limpios + [$metodo ? 'updated_by' : 'created_by' => $actor->id])->save();
+            } catch (UniqueConstraintViolationException) {
+                throw ValidationException::withMessages(['codigo' => 'El código o nombre del método de pago ya está registrado.']);
+            }
+            $actual->refresh();
+            $this->auditoria->registrar(
+                'FACTURACION',
+                $metodo ? 'ACTUALIZAR_METODO_PAGO' : 'CREAR_METODO_PAGO',
+                $actor,
+                'metodos_pago',
+                $actual->id,
+                $antes,
+                $actual->only($campos)
+            );
+
+            return $actual;
+        }, 3);
+    }
+
+    public function guardarSerie(User $actor, array $datos, ?SerieFacturacion $serie = null): SerieFacturacion
+    {
+        return DB::transaction(function () use ($actor, $datos, $serie) {
+            $this->autorizar($actor, 'administrar');
+            $actual = $serie ? SerieFacturacion::lockForUpdate()->findOrFail($serie->id) : new SerieFacturacion;
+            $campos = ['prefijo', 'estado'];
+            $antes = $serie ? $actual->only($campos) : null;
+            $limpios = Arr::only($datos, $campos);
+            if (! $limpios) {
+                throw ValidationException::withMessages(['prefijo' => 'Indica los campos que deseas modificar.']);
+            }
+
+            if ($serie && isset($limpios['prefijo']) && $limpios['prefijo'] !== $actual->prefijo) {
+                $usada = $actual->correlativo_actual > 0
+                    || DB::table('facturas')->where('serie_facturacion_id', $actual->id)->sharedLock()->exists();
+                if ($usada) {
+                    $this->conflicto('prefijo', 'No se puede modificar el prefijo de una serie que ya ha sido utilizada.');
+                }
+            }
+
+            if (! $serie && ! array_key_exists('estado', $limpios)) {
+                $limpios['estado'] = true;
+            }
+            try {
+                $actual->forceFill($limpios + [$serie ? 'updated_by' : 'created_by' => $actor->id])->save();
+            } catch (UniqueConstraintViolationException) {
+                throw ValidationException::withMessages(['prefijo' => 'El prefijo de serie ya está registrado.']);
+            }
+            $actual->refresh();
+            $this->auditoria->registrar(
+                'FACTURACION',
+                $serie ? 'ACTUALIZAR_SERIE' : 'CREAR_SERIE',
+                $actor,
+                'series_facturacion',
+                $actual->id,
+                $antes,
+                $actual->only($campos)
+            );
+
+            return $actual;
+        }, 3);
+    }
+
+    public function listarFacturas(array $filtros): LengthAwarePaginator
+    {
+        $consulta = Factura::query()->with(['cliente', 'serie']);
+        if (isset($filtros['estado'])) {
+            $consulta->where('estado', $filtros['estado']);
+        }
+        if (isset($filtros['cliente_id'])) {
+            $consulta->where('cliente_id', $filtros['cliente_id']);
+        }
+        if (isset($filtros['buscar'])) {
+            $patron = '%'.addcslashes($filtros['buscar'], '\\%_').'%';
+            $consulta->where(fn ($q) => $q->whereLike('numero_factura', $patron)
+                ->orWhereHas('cliente', fn ($c) => $c->whereLike('nombre', $patron)));
+        }
+
+        return $consulta->orderByDesc('id')->paginate(15)->appends($filtros);
+    }
+
+    public function detalleFactura(Factura $factura): Collection
+    {
+        return DB::table('detalles_facturas')
+            ->where('factura_id', $factura->id)
+            ->join('productos', 'productos.id', '=', 'detalles_facturas.producto_id')
+            ->join('unidades_medida', 'unidades_medida.id', '=', 'detalles_facturas.unidad_medida_id')
+            ->leftJoin('animales', 'animales.id', '=', 'detalles_facturas.animal_id')
+            ->leftJoin('entregas_leche', 'entregas_leche.id', '=', 'detalles_facturas.entrega_leche_id')
+            ->orderBy('detalles_facturas.id')
+            ->get([
+                'detalles_facturas.*',
+                'productos.codigo as producto_codigo',
+                'productos.nombre as producto_nombre',
+                'unidades_medida.codigo as unidad_codigo',
+                'animales.arete as animal_arete',
+                'entregas_leche.fecha as entrega_fecha',
+                'entregas_leche.turno as entrega_turno',
+            ]);
+    }
+
+    public function guardarBorrador(User $actor, array $datos, ?int $id = null): Factura
+    {
+        return DB::transaction(function () use ($actor, $datos, $id) {
+            $this->autorizar($actor, 'operar');
+            $factura = $id ? Factura::lockForUpdate()->findOrFail($id) : new Factura;
+            if ($factura->exists && $factura->estado !== 'BORRADOR') {
+                $this->conflicto('estado', 'Solo se puede editar un borrador de factura.');
+            }
+
+            if (! SerieFacturacion::whereKey($datos['serie_facturacion_id'])->where('estado', 1)->sharedLock()->first(['id'])) {
+                throw ValidationException::withMessages(['serie_facturacion_id' => 'Selecciona una serie de facturación activa.']);
+            }
+            if (! Cliente::whereKey($datos['cliente_id'])->where('estado', 1)->sharedLock()->first(['id'])) {
+                throw ValidationException::withMessages(['cliente_id' => 'Selecciona un cliente activo.']);
+            }
+
+            [$detalles, $totales] = $this->normalizarDetalles($datos['detalles'] ?? []);
+            $campos = ['serie_facturacion_id', 'cliente_id', 'subtotal', 'descuento', 'impuesto', 'total', 'estado'];
+            $antes = $id ? $factura->only($campos) + ['detalles' => $this->filas($factura)->get()->all()] : null;
+
+            $factura->forceFill([
+                'serie_facturacion_id' => $datos['serie_facturacion_id'],
+                'cliente_id' => $datos['cliente_id'],
+                'moneda' => 'HNL',
+                'subtotal' => $totales['subtotal'],
+                'descuento' => $totales['descuento'],
+                'impuesto' => $totales['impuesto'],
+                'total' => $totales['total'],
+                'estado' => 'BORRADOR',
+                $id ? 'updated_by' : 'created_by' => $actor->id,
+            ])->save();
+
+            if ($id) {
+                $this->filas($factura)->delete();
+            }
+
+            $ahora = now('UTC')->format('Y-m-d H:i:s.u');
+            foreach ($detalles as $detalle) {
+                DB::table('detalles_facturas')->insert($detalle + [
+                    'factura_id' => $factura->id,
+                    'aplicado' => 0,
+                    'created_at' => $ahora,
+                    'updated_at' => $ahora,
+                ]);
+            }
+
+            $this->auditoria->registrar(
+                'FACTURACION',
+                $id ? 'EDITAR_BORRADOR' : 'CREAR_BORRADOR',
+                $actor,
+                'facturas',
+                $factura->id,
+                $antes,
+                $factura->only($campos) + ['detalles' => $detalles]
+            );
+
+            return $factura->load(['cliente', 'serie']);
+        }, 3);
+    }
+
+    /**
+     * @return array{0: array<int, array<string, mixed>>, 1: array{subtotal: string, descuento: string, impuesto: string, total: string}}
+     */
+    private function normalizarDetalles(array $detalles): array
+    {
+        $productoIds = array_values(array_unique(array_column($detalles, 'producto_id')));
+        $productos = Producto::with('unidad')->whereKey($productoIds)->where('estado', 1)->sharedLock()->get()->keyBy('id');
+
+        $animalIds = array_values(array_unique(array_filter(array_column($detalles, 'animal_id'))));
+        $animales = $animalIds ? Animal::whereKey($animalIds)->where('estado', 'ACTIVO')->sharedLock()->get()->keyBy('id') : collect();
+
+        $entregaIds = array_values(array_unique(array_filter(array_column($detalles, 'entrega_leche_id'))));
+        $entregas = $entregaIds ? EntregaLeche::whereKey($entregaIds)->where('estado', 'CONFIRMADA')->sharedLock()->get()->keyBy('id') : collect();
+
+        $filas = [];
+        $animalesVistos = [];
+        $litrosPorEntrega = [];
+        $sumSubtotal = BigDecimal::zero();
+        $sumDescuento = BigDecimal::zero();
+        $sumImpuesto = BigDecimal::zero();
+        $sumTotal = BigDecimal::zero();
+
+        foreach ($detalles as $i => $detalle) {
+            $producto = $productos->get((int) $detalle['producto_id']);
+            if (! $producto) {
+                throw ValidationException::withMessages(["detalles.$i.producto_id" => 'Selecciona un producto activo.']);
+            }
+
+            $cantidad = BigDecimal::of((string) $detalle['cantidad'])->toScale(6);
+            if (! $cantidad->isPositive()) {
+                throw ValidationException::withMessages(["detalles.$i.cantidad" => 'La cantidad debe ser mayor que cero.']);
+            }
+
+            $animalId = null;
+            $entregaId = null;
+            if ($producto->tipo === 'LECHE') {
+                $entregaId = isset($detalle['entrega_leche_id']) ? (int) $detalle['entrega_leche_id'] : null;
+                if (! $entregaId || ! $entregas->has($entregaId)) {
+                    throw ValidationException::withMessages(["detalles.$i.entrega_leche_id" => 'Selecciona una entrega de leche confirmada.']);
+                }
+                if (($detalle['animal_id'] ?? null) !== null) {
+                    throw ValidationException::withMessages(["detalles.$i.animal_id" => 'Las líneas de leche no llevan animal.']);
+                }
+                $litrosPorEntrega[$entregaId] = ($litrosPorEntrega[$entregaId] ?? BigDecimal::zero())->plus($cantidad);
+                $disponible = BigDecimal::of($this->leche->resumen($entregas->get($entregaId))['litros_disponibles']);
+                if ($litrosPorEntrega[$entregaId]->isGreaterThan($disponible)) {
+                    throw ValidationException::withMessages(["detalles.$i.cantidad" => 'La cantidad supera los litros disponibles de la entrega.']);
+                }
+            } else {
+                $animalId = isset($detalle['animal_id']) ? (int) $detalle['animal_id'] : null;
+                if (! $animalId || ! $animales->has($animalId)) {
+                    throw ValidationException::withMessages(["detalles.$i.animal_id" => 'Selecciona un animal activo.']);
+                }
+                if (($detalle['entrega_leche_id'] ?? null) !== null) {
+                    throw ValidationException::withMessages(["detalles.$i.entrega_leche_id" => 'Las líneas de ganado no llevan entrega de leche.']);
+                }
+                if (isset($animalesVistos[$animalId])) {
+                    throw ValidationException::withMessages(["detalles.$i.animal_id" => 'El animal ya figura en esta factura.']);
+                }
+                $animalesVistos[$animalId] = true;
+                if ($producto->unidad->codigo === 'UND' && ! $cantidad->isEqualTo(1)) {
+                    throw ValidationException::withMessages(["detalles.$i.cantidad" => 'Para ganado por cabeza (UND) la cantidad debe ser 1.']);
+                }
+            }
+
+            $precio = BigDecimal::of((string) ($detalle['precio_unitario'] ?? $producto->precio))->toScale(4);
+            $descuento = BigDecimal::of((string) ($detalle['descuento'] ?? '0'))->toScale(2);
+            $tasa = BigDecimal::of((string) ($detalle['tasa_impuesto'] ?? '0'))->toScale(6);
+
+            $subtotal = $cantidad->multipliedBy($precio)->toScale(2, RoundingMode::HalfUp);
+            if ($descuento->isGreaterThan($subtotal)) {
+                throw ValidationException::withMessages(["detalles.$i.descuento" => 'El descuento no puede superar el subtotal de la línea.']);
+            }
+            $base = $subtotal->minus($descuento);
+            $impuesto = $base->multipliedBy($tasa)->toScale(2, RoundingMode::HalfUp);
+            $total = $base->plus($impuesto);
+
+            $sumSubtotal = $sumSubtotal->plus($subtotal);
+            $sumDescuento = $sumDescuento->plus($descuento);
+            $sumImpuesto = $sumImpuesto->plus($impuesto);
+            $sumTotal = $sumTotal->plus($total);
+
+            $filas[] = [
+                'producto_id' => $producto->id,
+                'tipo' => $producto->tipo,
+                'unidad_medida_id' => $producto->unidad_medida_id,
+                'animal_id' => $animalId,
+                'entrega_leche_id' => $entregaId,
+                'historial_lote_venta_id' => null,
+                'descripcion' => trim((string) ($detalle['descripcion'] ?? '')) ?: $producto->nombre,
+                'cantidad' => (string) $cantidad,
+                'precio_unitario' => (string) $precio,
+                'subtotal' => (string) $subtotal,
+                'descuento' => (string) $descuento,
+                'tasa_impuesto' => (string) $tasa,
+                'impuesto' => (string) $impuesto,
+                'total' => (string) $total,
+            ];
+        }
+
+        return [$filas, [
+            'subtotal' => (string) $sumSubtotal->toScale(2),
+            'descuento' => (string) $sumDescuento->toScale(2),
+            'impuesto' => (string) $sumImpuesto->toScale(2),
+            'total' => (string) $sumTotal->toScale(2),
+        ]];
+    }
+
+    private function filas(Factura $factura)
+    {
+        return DB::table('detalles_facturas')->where('factura_id', $factura->id)->orderBy('id');
+    }
+
+    private function autorizar(User $actor, string $permiso): void
+    {
+        Gate::forUser(User::sharedLock()->findOrFail($actor->id))->authorize($permiso, Factura::class);
+    }
+
+    private function conflicto(string $campo, string $mensaje): never
+    {
+        throw ValidationException::withMessages([$campo => $mensaje])->status(409);
+    }
+}

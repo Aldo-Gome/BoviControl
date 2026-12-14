@@ -31,7 +31,9 @@ function conteos(): array
         'propositos_productivos', 'animales', 'lotes', 'historial_lotes', 'roles', 'unidades_medida',
         'categorias_insumos', 'insumos', 'movimientos_inventario', 'tipos_eventos_sanitarios',
         'bitacoras_alimentacion', 'detalles_alimentacion', 'bitacoras_sanidad', 'detalles_sanidad',
-        'entregas_leche', 'detalles_entregas_leche', 'migrations'];
+        'entregas_leche', 'detalles_entregas_leche',
+        'clientes', 'productos', 'metodos_pago', 'series_facturacion', 'facturas', 'detalles_facturas', 'pagos_facturas',
+        'migrations'];
 
     return collect($tablas)->mapWithKeys(fn ($tabla) => [$tabla => DB::table($tabla)->count()])->all();
 }

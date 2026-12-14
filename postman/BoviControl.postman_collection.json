@@ -5793,7 +5793,759 @@
       ]
     },
     {
-      "name": "12 · Cierre de sesión",
+      "name": "12 · Facturación",
+      "item": [
+        {
+          "name": "Consultar unidades para facturación",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bodega/unidades",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('fecha_fac', new Date(Date.now() + 86400000).toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "(() => { const u = pm.response.json().data; pm.variables.set('u_l', u.find(x => x.codigo === 'L').id); pm.variables.set('u_und', u.find(x => x.codigo === 'UND').id); })();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preparar raza para facturación",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/catalogos/razas",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Fac {{usuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('raza_fac', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preparar categoría para facturación",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/catalogos/categorias_animales",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Fac {{usuario}}\",\n  \"sexo_aplicable\": \"AMBOS\",\n  \"edad_minima_meses\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('cat_fac', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preparar propósito para facturación",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/catalogos/propositos_productivos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Fac {{usuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('prop_fac', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar vaca para facturación",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/animales",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"arete\": \"FAC-H-{{usuario}}\",\n  \"sexo\": \"H\",\n  \"raza_id\": \"{{raza_fac}}\",\n  \"categoria_animal_id\": \"{{cat_fac}}\",\n  \"proposito_productivo_id\": \"{{prop_fac}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('vaca_fac', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear lote para facturación",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/lotes",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Lote fac {{usuario}}\",\n  \"capacidad\": 5,\n  \"tipo\": \"POTRERO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('lote_fac', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ingresar vaca al lote de facturación",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/animales/{{vaca_fac}}/ubicaciones",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lote_id\": \"{{lote_fac}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear entrega de leche para facturación",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/entregas-leche",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha\": \"{{fecha_fac}}\",\n  \"lote_id\": \"{{lote_fac}}\",\n  \"turno\": \"AM\",\n  \"detalles\": [\n    {\n      \"animal_id\": \"{{vaca_fac}}\",\n      \"litros_producidos\": \"30.000000\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('entrega_fac', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmar entrega de leche para facturación",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/entregas-leche/{{entrega_fac}}/confirmar",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave_confirmacion\": \"44444444-4444-4444-8444-444444444444\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear cliente de facturación",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/clientes",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Lácteos {{usuario}}\",\n  \"rtn\": \"08011999{{usuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('cliente_fac', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear serie de facturación",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/series",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prefijo\": \"FAC-{{usuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('serie_fac', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear método de pago",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/metodos-pago",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"EF-{{usuario}}\",\n  \"nombre\": \"Efectivo {{usuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar producto leche con unidad UND",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/productos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"ERR-{{usuario}}\",\n  \"nombre\": \"Erróneo\",\n  \"tipo\": \"LECHE\",\n  \"unidad_medida_id\": \"{{u_und}}\",\n  \"precio\": \"18.0000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear producto de leche",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/productos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"LCH-{{usuario}}\",\n  \"nombre\": \"Leche fresca\",\n  \"tipo\": \"LECHE\",\n  \"unidad_medida_id\": \"{{u_l}}\",\n  \"precio\": \"18.0000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('prod_lch', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear borrador de factura (§2.6)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/facturas",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"serie_facturacion_id\": \"{{serie_fac}}\",\n  \"cliente_id\": \"{{cliente_fac}}\",\n  \"detalles\": [\n    {\n      \"producto_id\": \"{{prod_lch}}\",\n      \"entrega_leche_id\": \"{{entrega_fac}}\",\n      \"cantidad\": \"12.500000\",\n      \"descuento\": \"5.00\",\n      \"tasa_impuesto\": \"0.100000\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Total 242.00', () => pm.expect(pm.response.json().data.total).to.eql('242.00'));",
+                  "pm.variables.set('factura_id', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar cambio de unidad en producto usado",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/facturacion/productos/{{prod_lch}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unidad_medida_id\": \"{{u_und}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar leche que excede disponibilidad",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/facturacion/facturas/{{factura_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"serie_facturacion_id\": \"{{serie_fac}}\",\n  \"cliente_id\": \"{{cliente_fac}}\",\n  \"detalles\": [\n    {\n      \"producto_id\": \"{{prod_lch}}\",\n      \"entrega_leche_id\": \"{{entrega_fac}}\",\n      \"cantidad\": \"50.000000\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar borrador de factura",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/facturacion/facturas/{{factura_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"serie_facturacion_id\": \"{{serie_fac}}\",\n  \"cliente_id\": \"{{cliente_fac}}\",\n  \"detalles\": [\n    {\n      \"producto_id\": \"{{prod_lch}}\",\n      \"entrega_leche_id\": \"{{entrega_fac}}\",\n      \"cantidad\": \"10.000000\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Total 180.00', () => pm.expect(pm.response.json().data.total).to.eql('180.00'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar facturas",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/facturacion/facturas?estado=BORRADOR",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar detalle de factura",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/facturacion/facturas/{{factura_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Factura inexistente",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/facturacion/facturas/999999",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "13 · Cierre de sesión",
       "item": [
         {
           "name": "Cerrar sesión administrativa",

@@ -21,6 +21,9 @@
         @can('operar', App\Models\EntregaLeche::class)
             <a class="boton" href="{{ route('leche.index') }}">Producción lechera</a>
         @endcan
+        @can('operar', App\Models\Factura::class)
+            <a class="boton" href="{{ route('facturacion.index') }}">Facturación</a>
+        @endcan
         @can('administrar', App\Models\User::class)
             <a class="boton" href="{{ route('usuarios') }}">Usuarios y auditoría</a>
         @endcan

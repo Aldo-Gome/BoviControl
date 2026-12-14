@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\BitacoraController;
 use App\Http\Controllers\BodegaController;
+use App\Http\Controllers\FacturacionController;
 use App\Http\Controllers\HatoController;
 use App\Http\Controllers\LoteController;
 use App\Http\Controllers\ProduccionLecheController;
@@ -11,6 +12,7 @@ use App\Http\Middleware\AccesoVigente;
 use App\Models\Animal;
 use App\Models\Bitacora;
 use App\Models\EntregaLeche;
+use App\Models\Factura;
 use App\Models\Insumo;
 use App\Models\Lote;
 use App\Models\User;
@@ -22,6 +24,27 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', AccesoVigente::class])->group(function () {
+    Route::prefix('facturacion')->controller(FacturacionController::class)->can('operar', Factura::class)->group(function () {
+        Route::get('/', 'index')->name('facturacion.index');
+        Route::get('/facturas/nueva', 'formulario')->name('facturacion.nueva');
+        Route::get('/facturas/{factura}', 'show')->whereNumber('factura')->name('facturacion.show');
+        Route::get('/facturas/{factura}/editar', 'formulario')->whereNumber('factura')->name('facturacion.editar');
+        Route::post('/facturas', 'store')->name('facturacion.store');
+        Route::put('/facturas/{factura}', 'update')->whereNumber('factura')->name('facturacion.update');
+        Route::get('/clientes', 'clientes')->name('facturacion.clientes');
+        Route::post('/clientes', 'crearCliente')->name('facturacion.clientes.store');
+        Route::patch('/clientes/{cliente}', 'actualizarCliente')->whereNumber('cliente')->name('facturacion.clientes.update');
+        Route::get('/catalogos', 'catalogos')->name('facturacion.catalogos');
+        Route::can('administrar', Factura::class)->group(function () {
+            Route::post('/productos', 'crearProducto')->name('facturacion.productos.store');
+            Route::patch('/productos/{producto}', 'actualizarProducto')->whereNumber('producto')->name('facturacion.productos.update');
+            Route::post('/metodos-pago', 'crearMetodo')->name('facturacion.metodos.store');
+            Route::patch('/metodos-pago/{metodo}', 'actualizarMetodo')->whereNumber('metodo')->name('facturacion.metodos.update');
+            Route::post('/series', 'crearSerie')->name('facturacion.series.store');
+            Route::patch('/series/{serie}', 'actualizarSerie')->whereNumber('serie')->name('facturacion.series.update');
+        });
+    });
+
     Route::prefix('produccion-leche')->controller(ProduccionLecheController::class)->can('operar', EntregaLeche::class)->group(function () {
         Route::get('/', 'index')->name('leche.index');
         Route::get('/nueva', 'formulario')->name('leche.nueva');
