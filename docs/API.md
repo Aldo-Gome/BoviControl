@@ -1,6 +1,6 @@
 # Infraestructura REST y Sanctum
 
-Estado del 13 de diciembre de 2026. Implementación verificada hasta la etapa 11 con Newman. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
+Estado del 13 de diciembre de 2026. Implementación verificada hasta la etapa 12. Las dos carreras de V04 se comprobaron en MySQL aislado. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
 
 ## 4–5 · Infraestructura implementada
 
@@ -127,6 +127,23 @@ Además de 401, 403 y 429, se espera 404 para recursos ausentes, tipos desconoci
 
 ## 11 · Colección de Postman validada con Newman
 
-La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 21 rutas publicadas, ocho carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
+La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 29 rutas publicadas, nueve carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
 
 El flujo captura el Bearer en memoria, usa una segunda cuenta para revocaciones y comprueba que el token cerrado deja de funcionar. Incluye 200, 201, 204, 401, 403, 404, 409, 422 y 429. Los siete intentos de login se ejecutan en orden dentro de la misma ventana. El límite de 60 solicitudes protegidas se verifica en PHPUnit. Agregar a cada módulo sus casos antes del cierre. Ver [resultados y límites de la validación](PROYECTO.md).
+
+## 12 · Potreros y lotes
+
+Las rutas de esta tabla usan `/api/v1` y un token Bearer vigente. Administrador y operador consultan lotes, consultan historial y registran movimientos. Solo el administrador gestiona lotes.
+
+| Método y ruta | Respuesta y reglas |
+| --- | --- |
+| GET `/lotes` | 200 con paginación y ocupación actual. Filtros `buscar` por nombre o ubicación, `tipo` y `estado` (0 o 1). |
+| POST `/lotes` | 201. Recibe nombre único, ubicación opcional, capacidad positiva y tipo `POTRERO` o `CORRAL`. |
+| GET `/lotes/{lote}` | 200 con capacidad, ocupación y estado. |
+| PATCH `/lotes/{lote}` | 200. Admite cambios parciales y estado booleano. No permite desactivar un lote ocupado ni reducir su capacidad por debajo de la ocupación. |
+| DELETE `/lotes/{lote}` | 204. Baja lógica si está vacío. Las referencias al lote se conservan en el historial. |
+| GET `/animales/{animal}/ubicaciones` | 200 con historial paginado. Incluye animales dados de baja. |
+| POST `/animales/{animal}/ubicaciones` | 201 con cabecera Location. Enviar `lote_id`. Para trasladar incluir `origen_id` y `motivo` de hasta 255 caracteres. |
+| GET `/animales/{animal}/ubicaciones/{intervalo}` | 200 si el intervalo pertenece al animal. |
+
+Los movimientos usan la hora UTC del servidor y rechazan con 409 un origen desactualizado, un animal no activo, un destino inactivo o sin cupo y una fecha incompatible con el historial. Una validación de datos devuelve 422. La baja administrativa del animal usa el endpoint de hato y cierra el intervalo actual. Un movimiento fallido conserva el historial previo.

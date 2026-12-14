@@ -1,8 +1,8 @@
 # Plan de implementación
 
-## Tarea vigente · 12 · potreros y lotes
+## Tarea vigente · siguiente avance de bodega e insumos
 
-Tras la revisión y el commit de la etapa 11 por el usuario, presentar el alcance del primer avance de potreros y lotes según el Word y la [base de datos](BASE_DE_DATOS.md). Coordinar los bloqueos con `Hato::baja`. Planear Blade, API, pruebas de concurrencia V04 y extensión de la [colección](../postman/README.md) antes de implementar. Esta etapa aún no se ha iniciado.
+Tras la revisión y el commit del usuario de la etapa 12, delimitar el primer avance de bodega e insumos con el Word y el diseño físico. Presentar cambios previstos, pruebas de existencias y trazabilidad, y alcance equivalente para Blade, API y Postman. Bodega aún no se ha iniciado.
 
 Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas de aceptación y resultado esperado. Al terminar un avance, registrar resultados y pendientes y proponer un commit independiente para que el usuario lo realice. La revisión documental y las entregas parciales no equivalen al cierre del módulo.
 
@@ -15,7 +15,7 @@ Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas
 | 9b | Usuarios y roles | Validado en Blade y API. V03 cubierto por pruebas automatizadas de alta inicial, último administrador, revocación, permisos y auditoría. [Resultados](PROYECTO.md) |
 | 10 | CRUD de animales y catálogos en ambos canales | Validado en Blade y API con 53 pruebas de la suite. Incluye filtros, paginación, ciclos, baja, ubicación y reversión por fallo de auditoría. [Resultados](PROYECTO.md) |
 | 11 | Consolidar la colección inicial de Postman | Validada con Newman en importación limpia y con cliente independiente. 58 solicitudes, 169 aserciones y rollback confirmado. [Resultados](PROYECTO.md) |
-| 12 | Potreros y lotes | Iniciar únicamente tras validar 4–11 y cerrar los módulos previos |
+| 12 | Potreros y lotes | Verificado en Blade, API y Postman. Los dos escenarios concurrentes de V04 pasaron en una instancia temporal de MySQL. |
 
 ## Criterios de cierre por módulo
 
@@ -43,7 +43,7 @@ Se implementaron el alta inicial por Artisan, acceso Blade, administración de u
 
 Se implementaron los tres catálogos, el alta con progenitores opcionales y la consulta del hato. La suite pasó con 17 pruebas, incluido V02. Ver [alcance, permisos y resultados](PROYECTO.md).
 
-## Alcance previsto · potreros y lotes
+## Reglas de potreros y lotes
 
 Implementar lotes, cupos, ingreso y traslado de animales con historial de ubicación. Comprobar V04 con dos ingresos que compiten por el último cupo y dos intentos de abrir intervalos para un mismo animal. Aplicar bloqueos transaccionales y auditoría. Coordinar la baja administrativa del animal con el cierre de su ubicación y exigir motivo. La venta corresponde a facturación.
 

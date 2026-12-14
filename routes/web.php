@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Controllers\HatoController;
+use App\Http\Controllers\LoteController;
 use App\Http\Controllers\SesionController;
 use App\Http\Controllers\UsuarioController;
 use App\Http\Middleware\AccesoVigente;
 use App\Models\Animal;
+use App\Models\Lote;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
@@ -14,6 +16,16 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', AccesoVigente::class])->group(function () {
+    Route::controller(LoteController::class)->can('operar', Lote::class)->group(function () {
+        Route::get('/lotes', 'index')->name('lotes.index');
+        Route::get('/lotes/{lote}', 'show')->whereNumber('lote')->name('lotes.show');
+        Route::post('/lotes', 'store')->can('administrar', Lote::class)->name('lotes.store');
+        Route::patch('/lotes/{lote}', 'update')->whereNumber('lote')->can('administrar', Lote::class)->name('lotes.update');
+        Route::delete('/lotes/{lote}', 'destroy')->whereNumber('lote')->can('administrar', Lote::class)->name('lotes.destroy');
+        Route::get('/hato/{animal}/ubicaciones', 'historial')->whereNumber('animal')->withTrashed()->name('ubicaciones.index');
+        Route::post('/hato/{animal}/ubicaciones', 'mover')->whereNumber('animal')->name('ubicaciones.store');
+    });
+
     Route::view('/inicio', 'inicio')->name('inicio');
     Route::post('/logout', [SesionController::class, 'salir'])->name('logout');
     Route::patch('/mi-cuenta/clave', [UsuarioController::class, 'cambiarClave'])->name('cuenta.clave');

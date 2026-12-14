@@ -8,6 +8,9 @@
         @can('registrar', App\Models\Animal::class)
             <a class="boton" href="{{ route('hato') }}">Hato y animales</a>
         @endcan
+        @can('operar', App\Models\Lote::class)
+            <a class="boton" href="{{ route('lotes.index') }}">Potreros y lotes</a>
+        @endcan
         @can('administrar', App\Models\User::class)
             <a class="boton" href="{{ route('usuarios') }}">Usuarios y auditoría</a>
         @endcan

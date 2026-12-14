@@ -91,7 +91,8 @@ class Hato
         DB::transaction(function () use ($actor, $animal, $motivo) {
             $this->autorizar($actor, 'baja');
             $actual = $this->activo($animal->id);
-            $intervalo = DB::table('historial_lotes')->where('animal_abierto_id', $actual->id)->lockForUpdate()->first();
+            // El animal ya está bloqueado. La lectura compartida permite contar ocupación hasta que se bloquee el lote.
+            $intervalo = DB::table('historial_lotes')->where('animal_abierto_id', $actual->id)->sharedLock()->first();
             if ($intervalo) {
                 DB::table('lotes')->where('id', $intervalo->lote_id)->lockForUpdate()->firstOrFail();
             }

@@ -16,7 +16,15 @@ Se validaron la instalación basal (`8b61485`), el acceso web con auditoría (`0
 
 Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores separados y una sola implementación de las reglas de negocio. La web conserva sesiones y CSRF. La API usará Bearer bajo `/api/v1/`. Eloquent, Form Requests, Policies, consultas y servicios serán comunes. Blade y los API Resources determinarán la presentación.
 
-**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Etapa 11 lista para revisión y commit del usuario. Sigue la planificación de potreros y lotes.
+**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó validada en Blade, API, Newman y las dos carreras de V04. Sigue la revisión del usuario antes de bodega e insumos.
+
+### Potreros y lotes · etapa 12
+
+- Administrador y operador consultan ocupación e historial y registran ingresos y traslados. El administrador crea, edita, desactiva y da de baja lotes vacíos. Las altas de animales siguen permitiendo fichas sin lote.
+- El servicio bloquea el animal y los lotes por ID, verifica el origen actual y el cupo y escribe intervalos y auditoría en una sola transacción. La baja del hato coordina el cierre del intervalo. Los nombres y las relaciones se conservan tras la baja lógica.
+- Se verificaron 57 pruebas y 888 aserciones de PHPUnit, así como 72 solicitudes y 204 aserciones de Newman en `bovicontrol_testing`. Incluyen consulta, permisos, capacidad, bajas, cierre y apertura simultánea de intervalos y reversión ante fallos de auditoría. En el MySQL habitual de pruebas se conservaron los conteos sin migrar ni sembrar.
+- Para V04 se levantó MySQL 9.6 aparte en loopback, con directorio propio y un esquema vacío llamado `bovicontrol_testing`. Se aplicaron las ocho migraciones y el seeder solo en esa instancia. Se observaron dos conexiones esperando el bloqueo antes de liberarlo en cada carrera. Tanto para el último cupo como para el mismo animal, un ingreso terminó en 201 y el otro en 409. Se comprobó un solo intervalo por escenario y la auditoría de los dos ingresos exitosos. La instancia se detuvo al concluir.
+- Para repetir V04 desde PowerShell, ejecutar `pwsh -NoProfile -File tests/Concurrent/validar.ps1`. Si MySQL está instalado en otro lugar, indicar `-Bin` con su carpeta de binarios. El lanzador conserva el directorio local ignorado `storage/framework/testing/v04-*` de cada instancia detenida.
 
 ### Postman · etapa 11
 

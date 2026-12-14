@@ -1,6 +1,6 @@
 # BoviControl API - ISC305
 
-La [colección v2.1](BoviControl.postman_collection.json) y la [plantilla de entorno](Testing.postman_environment.json) se ejecutan juntas, una sola iteración en orden. Ver el [contrato de las 21 rutas](../docs/API.md). El primer GET verifica que el adaptador transaccional respondió antes de habilitar las demás solicitudes.
+La [colección v2.1](BoviControl.postman_collection.json) y la [plantilla de entorno](Testing.postman_environment.json) se ejecutan juntas, una sola iteración en orden. Ver el [contrato de las 29 rutas](../docs/API.md). El primer GET verifica que el adaptador transaccional respondió antes de habilitar las demás solicitudes.
 
 ## Ejecución automática desde la raíz
 
@@ -13,12 +13,12 @@ npm install --prefix storage/framework/testing/postman --no-save --package-lock=
 node postman/validar.cjs
 ```
 
-El ejecutor abre un puerto temporal en 127.0.0.1 y genera en memoria un administrador de prueba y una clave aleatoria. Newman importa los dos JSON en un proceso limpio. Una ejecución correcta registra 58 solicitudes, 169 aserciones, cero fallos, los nueve códigos HTTP y la confirmación de rollback. Un error de ejecución, una solicitud omitida o una comprobación fallida producen una salida distinta de cero.
+El ejecutor abre un puerto temporal en 127.0.0.1 y genera en memoria un administrador de prueba y una clave aleatoria. Newman importa los dos JSON en un proceso limpio. Una ejecución correcta registra 72 solicitudes, 204 aserciones, cero fallos, los nueve códigos HTTP y la confirmación de rollback. Un error de ejecución, una solicitud omitida o una comprobación fallida producen una salida distinta de cero.
 
 ## Postman Desktop
 
 1. Importar ambos JSON en un espacio local sin sincronización. Seleccionar **BoviControl ISC305 · Testing**. Mantener vacíos los valores compartidos. No guardar respuestas reales como ejemplos ni exportar el entorno poblado.
-2. Preparar el Collection Runner con las ocho carpetas en orden, una iteración, sin demoras, sin persistir variables ni respuestas. Mantener desactivada la redirección automática. Usar el cliente local, sin proxy para 127.0.0.1.
+2. Preparar el Collection Runner con las nueve carpetas en orden, una iteración, sin demoras, sin persistir variables ni respuestas. Mantener desactivada la redirección automática. Usar el cliente local, sin proxy para 127.0.0.1.
 3. Desde la raíz en PowerShell 7 ejecutar el bloque siguiente. Elegir una clave **desechable** de 16 a 64 caracteres entre letras ASCII, números, guion y guion bajo. Usar esa misma clave solo en el valor local secreto de `password`.
 
 ```powershell
@@ -37,11 +37,12 @@ try {
 
 | Carpetas | Evidencia |
 | --- | --- |
-| 01 y 08 · Autenticación | Versión, 401 sin autorización, login Bearer de dos horas, perfil, logout 204 y rechazo del token cerrado |
+| 01 y 09 · Autenticación | Versión, 401 sin autorización, login Bearer de dos horas, perfil, logout 204 y rechazo del token cerrado |
 | 02 · Roles | Tres códigos iniciales, detalle y 404 |
 | 03 · Usuarios | Último administrador 409, creación 201, consulta paginada, 403 del operador y revocación al cambiar clave, rol y estado |
 | 04 · Límite | Cuenta inactiva 401, validación 422 y séptimo login 429 con Retry-After. El límite protegido de 60 se prueba en PHPUnit |
-| 05 y 07 · Catálogos | Alta, edición, consulta, filtros, desactivación y reactivación de razas, categorías y propósitos |
+| 05 y 08 · Catálogos | Alta, edición, consulta, filtros, desactivación y reactivación de razas, categorías y propósitos |
+| 07 · Potreros y lotes | Alta y edición, ocupación, ingreso, traslado, historial y baja de lote vacío |
 | 06 · Animales | Alta, corrección, filtros, arete permanente, autorreferencia, motivo obligatorio, baja y 404 posterior |
 
 Los ID, las claves auxiliares y los tokens se mantienen en variables de la ejecución. El Bearer principal se hereda de la colección. La cuenta secundaria usa su propio Bearer. El cierre retira el principal y la solicitud siguiente usa su copia revocada una sola vez. Los 12 ejemplos guardados son ficticios.

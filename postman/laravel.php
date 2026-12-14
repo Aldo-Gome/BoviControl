@@ -28,7 +28,7 @@ if ($app->configurationIsCached() || ! $app->environment('testing')
 function conteos(): array
 {
     $tablas = ['users', 'personal_access_tokens', 'auditorias', 'razas', 'categorias_animales',
-        'propositos_productivos', 'animales', 'roles', 'unidades_medida', 'migrations'];
+        'propositos_productivos', 'animales', 'lotes', 'historial_lotes', 'roles', 'unidades_medida', 'migrations'];
 
     return collect($tablas)->mapWithKeys(fn ($tabla) => [$tabla => DB::table($tabla)->count()])->all();
 }

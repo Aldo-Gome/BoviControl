@@ -3,14 +3,28 @@
 use App\Http\Controllers\Api\V1\AnimalController;
 use App\Http\Controllers\Api\V1\AutenticacionController;
 use App\Http\Controllers\Api\V1\CatalogoHatoController;
+use App\Http\Controllers\Api\V1\LoteController;
 use App\Http\Controllers\Api\V1\UsuarioController;
 use App\Models\Animal;
+use App\Models\Lote;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('/', fn () => response()->json(['data' => ['version' => 'v1']]))->name('version');
     Route::post('/login', [AutenticacionController::class, 'login'])->middleware('throttle:api-login')->name('login');
+
+    Route::middleware('api.privada')->can('operar', Lote::class)->controller(LoteController::class)->group(function () {
+        Route::get('/lotes', 'index')->name('lotes.index');
+        Route::get('/lotes/{lote}', 'show')->whereNumber('lote')->name('lotes.show');
+        Route::post('/lotes', 'store')->can('administrar', Lote::class)->name('lotes.store');
+        Route::patch('/lotes/{lote}', 'update')->whereNumber('lote')->can('administrar', Lote::class)->name('lotes.update');
+        Route::delete('/lotes/{lote}', 'destroy')->whereNumber('lote')->can('administrar', Lote::class)->name('lotes.destroy');
+        Route::get('/animales/{animal}/ubicaciones', 'historial')->whereNumber('animal')->withTrashed()->name('ubicaciones.index');
+        Route::post('/animales/{animal}/ubicaciones', 'mover')->whereNumber('animal')->name('ubicaciones.store');
+        Route::get('/animales/{animal}/ubicaciones/{intervalo}', 'intervalo')->whereNumber(['animal', 'intervalo'])
+            ->withTrashed()->name('ubicaciones.show');
+    });
 
     Route::middleware(['api.privada', 'can:registrar,'.Animal::class])->group(function () {
         Route::controller(AnimalController::class)->prefix('animales')->name('animales.')->group(function () {

@@ -7,6 +7,7 @@
         <small>{{ $animal->estado }}</small>
         <h2>{{ $animal->categoria->nombre }} · {{ $animal->raza->nombre }}</h2>
         @include('hato.ficha')
+        <a class="boton" href="{{ route('ubicaciones.index', $animal) }}">Historial de ubicaciones</a>
         @if($animal->estado === 'ACTIVO')
             @can('corregir', App\Models\Animal::class)
                 <a class="boton" href="{{ route('hato.editar', $animal) }}">Editar ficha</a>

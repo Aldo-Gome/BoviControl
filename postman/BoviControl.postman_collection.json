@@ -2107,7 +2107,451 @@
       ]
     },
     {
-      "name": "07 · Vigencia de catálogos",
+      "name": "07 · Potreros y lotes",
+      "item": [
+        {
+          "name": "Crear potrero de origen",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/lotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Potrero {{usuario}}\",\n  \"tipo\": \"POTRERO\",\n  \"capacidad\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('origen_lote', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear corral de destino",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/lotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Corral {{usuario}}\",\n  \"tipo\": \"CORRAL\",\n  \"capacidad\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('destino_lote', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar potreros activos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/lotes?buscar={{usuario}}&tipo=POTRERO&estado=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Filtro de tipo', () => pm.expect(pm.response.json().meta.total).to.equal(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar ubicación del destino",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/lotes/{{destino_lote}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ubicacion\": \"Sector sur\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Ubicación actualizada', () => pm.expect(pm.response.json().data.ubicacion).to.equal('Sector sur'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar animal para traslados",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/animales",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"arete\": \"LOTE-{{usuario}}\",\n  \"sexo\": \"H\",\n  \"raza_id\": \"{{raza}}\",\n  \"categoria_animal_id\": \"{{categoria}}\",\n  \"proposito_productivo_id\": \"{{proposito}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('animal_lotes', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ingresar al potrero",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/animales/{{animal_lotes}}/ubicaciones",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lote_id\": \"{{origen_lote}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('intervalo_lote', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Potrero con un animal",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/lotes/{{origen_lote}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Ocupación', () => pm.expect(pm.response.json().data.ocupacion).to.equal(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar baja de potrero ocupado",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/lotes/{{origen_lote}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Conflicto de ocupación', () => pm.expect(pm.response.json().errors).to.have.property('estado'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar traslado sin motivo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/animales/{{animal_lotes}}/ubicaciones",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lote_id\": \"{{destino_lote}}\",\n  \"origen_id\": \"{{origen_lote}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Motivo obligatorio', () => pm.expect(pm.response.json().errors).to.have.property('motivo'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trasladar al corral",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/animales/{{animal_lotes}}/ubicaciones",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lote_id\": \"{{destino_lote}}\",\n  \"origen_id\": \"{{origen_lote}}\",\n  \"motivo\": \"Rotación\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('hora_traslado', pm.response.json().data.fecha_ingreso);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar intervalo cerrado",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/animales/{{animal_lotes}}/ubicaciones/{{intervalo_lote}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Salida e ingreso simultáneos', () => pm.expect(pm.response.json().data.fecha_salida).to.equal(pm.variables.get('hora_traslado')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dar de baja potrero vacío",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/lotes/{{origen_lote}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar consulta de lote dado de baja",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/lotes/{{origen_lote}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar historial del animal",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/animales/{{animal_lotes}}/ubicaciones"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Historial conserva el lote dado de baja', () => { const data = pm.response.json().data; pm.expect(data).to.have.lengthOf(2); pm.expect(data[0].fecha_salida).to.be.null; pm.expect(data[1].lote).to.include('Potrero'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 · Vigencia de catálogos",
       "item": [
         {
           "name": "Desactivar raza",
@@ -2373,7 +2817,7 @@
       ]
     },
     {
-      "name": "08 · Cierre de sesión",
+      "name": "09 · Cierre de sesión",
       "item": [
         {
           "name": "Cerrar sesión administrativa",
