@@ -7,14 +7,21 @@ BoviControl es un proyecto nuevo de gestión ganadera y facturación académica 
 - Leer [Proyecto y estado](docs/PROYECTO.md) y la tarea vigente en [Plan de implementación](docs/IMPLEMENTACION.md).
 - Para cambios de datos, leer [Base de datos](docs/BASE_DE_DATOS.md) y consultar el diccionario físico del Word.
 - Trabajar en el proyecto nuevo de BoviControl. La carpeta AgroGestor y el esquema `bovicontrol_db` existente en Workbench son referencias. Las migraciones y las pruebas de escritura se ejecutan en un esquema separado de ensayo.
-- Confirmar el esquema de destino antes de ejecutar migraciones, seeders o pruebas. Limitar las operaciones de reinicio y rollback al esquema descartable designado para pruebas.
+- Confirmar el esquema de destino antes de ejecutar migraciones, seeders o pruebas. Sin autorización expresa no ejecutar `migrate:fresh`, eliminar bases ni realizar operaciones destructivas. Limitar los reinicios y las reversiones de migraciones autorizados al esquema descartable de pruebas.
 - La aplicación local usa `bovicontrol_ensayo`. PHPUnit usa exclusivamente `bovicontrol_testing` con migraciones y catálogos ya instalados. Comprobar `SELECT DATABASE()` antes de escribir y revertir los datos de prueba con transacciones.
-- Consultar `app/Services/Acceso.php`, `app/Policies/UserPolicy.php` y `tests/Feature/AccesoTest.php` para los controles de acceso. Las nuevas rutas privadas deben usar `auth` y `AccesoVigente`. Resolver roles por código y conservar al menos un administrador activo.
+- Consultar `app/Services/Acceso.php`, `app/Policies/UserPolicy.php` y `tests/Feature/AccesoTest.php` para los controles de acceso. Las rutas privadas Blade usan sesión, CSRF, `auth` y `AccesoVigente`. Las rutas privadas de `/api/v1/` requieren Bearer, `auth:sanctum`, cuenta y rol activos y Policies. Resolver roles por código y conservar al menos un administrador activo.
 - Consultar `app/Services/Hato.php`, `app/Policies/AnimalPolicy.php` y `tests/Feature/HatoTest.php` antes de trabajar en lotes o animales. El servicio de dominio llama a `app/Services/Auditoria.php` dentro de la misma transacción con campos explícitamente permitidos. No reutilizar aretes ni editar genealogías sin validar ciclos bajo bloqueo.
 - Usar las migraciones versionadas como fuente ejecutable. Las siete basales ya se probaron. Evolucionar mediante nuevas migraciones y conservar una sola creación de `users`. Consultar `.env.example` para los drivers y `database/seeders/DatabaseSeeder.php` para los catálogos iniciales sin credenciales.
-- Trabajar una funcionalidad por vez. Al cierre, actualizar el estado, las pruebas y la siguiente tarea en los dos documentos de planificación. Detenerse para revisión sin modificar el área de preparación, hacer commits ni publicar.
-- Aplicar Policies, Form Requests y servicios transaccionales en los módulos que los requieran. La web y la futura API comparten las reglas de negocio. Mantener credenciales y secretos fuera del control de versiones y de la auditoría.
+- Mantener el diseño híbrido SQL y migraciones. No editar migraciones aplicadas. Preferir Schema Builder en las nuevas y documentar cualquier necesidad técnica de SQL directo.
+- Antes de cada etapa, presentar objetivo, archivos previstos, dependencias, riesgos, pruebas de aceptación y resultado esperado. Trabajar un avance funcional por vez. Al cierre, actualizar estado, pruebas y siguiente tarea, indicar pendientes y sugerir un commit independiente. El usuario prepara, confirma y publica los cambios. No alterar el área de preparación ni hacer commits.
 - Entregar cambios acotados a la tarea activa. Registrar las pruebas ejecutadas, los resultados y cualquier punto pendiente. Si surge una discrepancia entre el Word y las migraciones, explicar su impacto antes de cambiar el diseño.
+
+## Entrega incremental aprobada el 12 de diciembre de 2026
+
+- Desarrollar cada módulo en Blade SSR y API REST con Laravel Sanctum. Revisar el [orden y los criterios de cierre](docs/IMPLEMENTACION.md). No iniciar otro módulo con API pendiente sin excepción justificada y aprobada. Mantener Blade sin React, Vue, Inertia ni SPA independiente.
+- Separar controladores web y API. Compartir Eloquent, relaciones, Form Requests, Policies, consultas complejas, cálculos y servicios transaccionales. Extraer solo lo necesario. Devolver desde las escrituras los resultados que consumen Blade y los API Resources.
+- Consultar el [contrato de API y Sanctum](docs/API.md) y `tests/Feature/Api/V1/InfraestructuraTest.php`. Agregar las rutas en el grupo `v1` de `routes/api.php`. Usar `throttle:api-login` para login y `api.privada` más Policies en rutas protegidas. Mantener tokens de dos horas, límites de 6 solicitudes de login y 60 protegidas por minuto, revocación efectiva y JSON uniforme. Registrar desde el servidor el origen WEB, API o SISTEMA. Excluir secretos de Git, registros, auditoría y exportaciones.
+- Mantener por módulo pruebas web y API y la colección `BoviControl API - ISC305`. Al revisar un avance, distinguir entre código ya probado, trabajo planificado y requisitos académicos pendientes de cotejo.
 
 ## Referencias incluidas
 

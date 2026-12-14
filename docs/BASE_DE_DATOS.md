@@ -2,6 +2,16 @@
 
 El [Word](<../referencias/BoviControl - Diseño integral de base de datos.docx>) contiene el diseño normativo, el diccionario físico y los casos V01–V13. El [SQL corregido](../referencias/bovicontrol_db.sql) reproduce el esquema basal de Workbench. El [paquete Laravel](../referencias/bovicontrol_migraciones_laravel13.zip) contiene siete migraciones equivalentes y el seeder de roles y unidades. Versionar las migraciones al integrarlas en el proyecto nuevo.
 
+## Evolución del esquema y Sanctum
+
+Mantener el diseño SQL de referencia y las migraciones Laravel como fuente ejecutable. Las siete basales están aplicadas. Todo cambio requiere una migración nueva, preferentemente con Schema Builder. Justificar cualquier SQL directo. Antes de ejecutar, verificar la conexión efectiva y `SELECT DATABASE()`. Las pruebas se limitan a `bovicontrol_testing`. No usar `migrate:fresh`, eliminar bases ni realizar operaciones destructivas sin autorización expresa.
+
+La [integración de Sanctum](API.md) incorpora la migración técnica [08](../database/migrations/2026_12_12_000008_create_personal_access_tokens_table.php) para `personal_access_tokens`. Se cotejó el stub de Sanctum 4.5.0 con el Word y se preservaron sus índices y la relación polimórfica sin FK física. Solo el proveedor de usuarios está autorizado para esta API. No volver a publicar la migración. El registro de migraciones y los tokens se contabilizan aparte de las 27 tablas funcionales. No cambiar el SQL basal ni instalar la tabla en la referencia de Workbench.
+
+A fecha de esta entrega solo `bovicontrol_testing` recibió la migración 08. Antes de usar tokens en `bovicontrol_ensayo`, confirmar el destino y las migraciones pendientes y aplicar la 08 de forma incremental. La web existente continúa usando sesiones de archivo.
+
+Verificar en pruebas el estado de migraciones, la paridad de las 27 definiciones, la persistencia exclusiva del hash del token, la caducidad y la revocación. El campo `auditorias.origen` ya admite WEB, API y SISTEMA. Su selección corresponde al servidor y no requiere cambiar esa columna.
+
 ## Modelo acordado
 
 - El esquema tiene 27 tablas funcionales: 2 de usuarios y roles, 4 de hato, 2 de lotes, 2 de leche, 5 de alimentación y sanidad, 4 de bodega, 7 de facturación y 1 de auditoría. Laravel administra sus tablas técnicas por separado.

@@ -4,13 +4,31 @@
 
 Desarrollar BoviControl para Programación Web ISC305. El sistema registra las operaciones de una finca bovina y emite comprobantes académicos en HNL para ventas de leche y ganado.
 
-El alcance funcional cubre seis módulos: Hato y animales, Potreros y lotes, Bodega e insumos, Alimentación y sanidad, Producción lechera y Facturación. Usuarios, roles y auditoría son transversales. El alcance inicial contempla una finca, una bodega, turnos AM/PM y renderizado del lado servidor con Blade. La API REST se incorpora de forma incremental con Sanctum.
+El alcance funcional cubre seis módulos: Hato y animales, Potreros y lotes, Bodega e insumos, Alimentación y sanidad, Producción lechera y Facturación. Usuarios, roles y auditoría son transversales. El alcance inicial contempla una finca, una bodega y turnos AM/PM. Cada módulo se entrega con Blade SSR y API REST protegida con Laravel Sanctum.
 
 El proyecto reutiliza conocimiento del dominio de AgroGestor como referencia. Las reglas aprobadas y las nuevas implementaciones pertenecen a BoviControl.
 
 ## Estado al 12 de diciembre de 2026
 
-Instalación basal, acceso SSR con auditoría y registro del hato completados con PHP 8.4.28, Laravel 13.46.0 y MySQL 9.6.0. Las etapas 2.1–2.12 están en el Word. La siguiente entrega es potreros y lotes.
+Se validaron la instalación basal (`8b61485`), el acceso web con auditoría (`06535c1`) y los catálogos y el registro web del hato (`bb3f2b3`) con PHP 8.4.28, Laravel 13.46.0 y MySQL 9.6.0. Las etapas 2.1–2.12 están en el Word.
+
+### Decisión arquitectónica aprobada
+
+Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores separados y una sola implementación de las reglas de negocio. La web conserva sesiones y CSRF. La API usará Bearer bajo `/api/v1/`. Eloquent, Form Requests, Policies, consultas y servicios serán comunes. Blade y los API Resources determinarán la presentación.
+
+**Punto de revisión actual.** Infraestructura REST y Sanctum validada en pruebas. El siguiente avance incluye autenticación compartida, auditoría WEB, API y SISTEMA y revocación efectiva de tokens según el [plan de API](API.md). El servicio de auditoría actual distingue WEB y SISTEMA según la sesión. La revocación por cambios de acceso aún solo cubre sesiones web.
+
+Los avances web existentes permanecen válidos. Para cerrar acceso y hato con los [criterios nuevos](IMPLEMENTACION.md) faltan los endpoints, el CRUD pendiente de animales y catálogos, las pruebas de ambos canales y la colección. Potreros y lotes esperan ese cierre.
+
+### Infraestructura REST y Sanctum · etapas 4–5
+
+- Composer añadió únicamente `laravel/sanctum` 4.5.0. Se verificaron el descubrimiento del paquete, `composer validate --no-check-publish`, Pint y la ruta pública `GET /api/v1`. No hay endpoints de autenticación ni de negocio publicados en esta etapa.
+- Se revisó el SQL simulado y se aplicó solo la migración 08 en `bovicontrol_testing`. El estado pasó de siete a ocho migraciones aplicadas. La huella SHA-256 de los 27 resultados de `SHOW CREATE TABLE` coincidió antes y después. No se migró `bovicontrol_ensayo` ni se tocó Workbench.
+- PHPUnit pasó 24 pruebas con 400 aserciones. Las siete nuevas cubren versión, JSON, rechazo de acceso web sin Bearer, hash, expiración, cuentas y roles inactivos, límites y aislamiento por usuario. Se usaron rutas temporales de PHPUnit y tokens de prueba reales de Sanctum. Al terminar quedaron cero tokens, usuarios, auditorías y registros del hato. Se conservaron tres roles y cinco unidades.
+
+### Revalidación del avance web
+
+El 12 de diciembre se revisó `bb3f2b3` con árbol limpio. La suite `php vendor/bin/phpunit --no-progress --do-not-cache-result` pasó con 17 pruebas y 214 aserciones, incluidas las siete de hato. Se verificó `SELECT DATABASE()` en `bovicontrol_testing` antes y después. Se conservaron siete migraciones, tres roles, cinco unidades y cero filas en usuarios, auditorías y las cuatro tablas del hato. No se ejecutaron migraciones ni seeders. Esta verificación cubre el código web existente.
 
 ### Hato y animales
 

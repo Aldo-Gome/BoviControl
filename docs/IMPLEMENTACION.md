@@ -1,23 +1,52 @@
 # Plan de implementación
 
+## Tarea vigente · autenticación compartida, auditoría y revocación
+
+La decisión del 12 de diciembre de 2026 exige entregar cada módulo en Blade SSR y API REST. Las etapas 4–5 están verificadas. Tras la revisión del avance, seguir los pasos 6–8 del [plan detallado de API](API.md). No avanzar a potreros mientras falten los entregables anteriores.
+
+Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas de aceptación y resultado esperado. Al terminar un avance, registrar resultados y pendientes y proponer un commit independiente para que el usuario lo realice. La revisión documental y las entregas parciales no equivalen al cierre del módulo.
+
+| Orden | Avance | Condición para pasar al siguiente |
+| --- | --- | --- |
+| 1–3 | Revisar hato, probar en MySQL de pruebas y presentar resultados | Cumplido en `bb3f2b3`, ya registrado por el usuario. [Resultados](PROYECTO.md) |
+| 4–5 | Incorporar Sanctum y registrar `/api/v1/` | Cumplido en pruebas. Sanctum 4.5.0, migración 08, versión pública, contrato JSON y suite de 24 pruebas aprobada |
+| 6–8 | Compartir autenticación, corregir origen y revocar tokens | Probar los tres canales, expiración y revocación por desactivación, cambio de rol o contraseña |
+| 9a | Publicar login, perfil y logout | Probar Bearer real, errores, límites y V03 en lo aplicable |
+| 9b | Usuarios y roles | Verificar paridad con permisos web, protección del último administrador y V03 completo |
+| 10 | Completar CRUD de animales y catálogos en ambos canales | Validar trazabilidad, edición de genealogía sin ciclos, búsqueda, filtros y paginación |
+| 11 | Consolidar la colección inicial de Postman | Importar y ejecutar los casos documentados de acceso, usuarios, roles y hato sin secretos exportados |
+| 12 | Potreros y lotes | Iniciar únicamente tras validar 4–11 y cerrar los módulos previos |
+
+## Criterios de cierre por módulo
+
+Aplicar según corresponda. Documentar las excepciones y obtener aprobación explícita antes de iniciar otro módulo con la API anterior pendiente.
+
+- [ ] Modelos Eloquent y relaciones, servicios compartidos, validaciones, autorización y transacciones.
+- [ ] Controladores web con vistas Blade y controladores API separados con API Resources.
+- [ ] CRUD permitido por el dominio, búsqueda, filtros y paginación en servidor para ambos canales.
+- [ ] Auditoría con origen y campos controlados por el servidor. Secretos excluidos.
+- [ ] Pruebas automatizadas web y API, incluidos permisos, fallos y casos del Word correspondientes.
+- [ ] Solicitudes y ejemplos verificados en `BoviControl API - ISC305` y documentación técnica actualizada.
+- [ ] Resultados revisados y commit independiente por avance funcional realizado por el usuario.
+
 ## Completada · instalación basal
 
 Las siete migraciones de BoviControl sustituyen las del esqueleto. Solo la primera crea `users`. El seeder predeterminado delega en `BoviControlCatalogosSeeder`. Se verificaron instalación, paridad con el SQL basal y Workbench, repetición del seeder, rollback y reinstalación. Ver [resultados](PROYECTO.md).
 
 Para reproducir la instalación, configurar la conexión local con credenciales privadas siguiendo `.env.example`. Verificar el destino efectivo de Laravel y usar un esquema de ensayo nuevo y vacío. Ejecutar `php artisan migrate` y `php artisan db:seed`. Mantener sesión y caché en archivo y cola síncrona mientras no existan las tablas técnicas de esos drivers.
 
-## Completada · acceso y auditoría
+## Avance web validado · acceso y auditoría
 
 Se implementaron el alta inicial por Artisan, acceso Blade, administración de usuarios por rol, revocación de sesiones y auditoría. Ver [entorno, alta y pruebas](PROYECTO.md). Para repetir `php vendor/bin/phpunit`, preparar primero `bovicontrol_testing` con las migraciones y catálogos. Las pruebas revierten sus datos.
 
-## Completada · catálogos y registro de animales
+## Avance web validado · catálogos y registro de animales
 
 Se implementaron los tres catálogos, el alta con progenitores opcionales y la consulta del hato. La suite pasó con 17 pruebas, incluido V02. Ver [alcance, permisos y resultados](PROYECTO.md).
 
-## Tarea vigente · potreros y lotes
+## Etapa posterior condicionada · potreros y lotes
 
 Implementar lotes, cupos, ingreso y traslado de animales con historial de ubicación. Comprobar V04 con dos ingresos que compiten por el último cupo y dos intentos de abrir intervalos para un mismo animal. Aplicar bloqueos transaccionales y auditoría. Coordinar la baja administrativa del animal con el cierre de su ubicación y exigir motivo. La venta corresponde a facturación.
 
 ## Orden posterior
 
-Bodega → alimentación y sanidad → producción lechera → facturación. Incorporar la API REST a medida que se estabilicen los casos de uso. Las pruebas del Word guían la aceptación de cada módulo.
+Bodega → alimentación y sanidad → producción lechera → facturación. Desarrollar Blade, API y Postman juntos en cada módulo. Verificar V05–V12 según corresponda y cerrar con conciliación, planes de ejecución y evidencias de V13 y del apartado 2.12 del Word.
