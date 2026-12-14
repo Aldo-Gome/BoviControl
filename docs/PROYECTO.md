@@ -16,7 +16,14 @@ Se validaron la instalación basal (`8b61485`), el acceso web con auditoría (`0
 
 Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores separados y una sola implementación de las reglas de negocio. La web conserva sesiones y CSRF. La API usará Bearer bajo `/api/v1/`. Eloquent, Form Requests, Policies, consultas y servicios serán comunes. Blade y los API Resources determinarán la presentación.
 
-**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. El segundo avance está listo para revisión. Sigue alimentación y sanidad.
+**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. Los reversos de bodega quedaron en `55d0183`. El primer avance de alimentación y sanidad queda listo para revisar. Sigue la anulación de bitácoras confirmadas.
+
+### Alimentación y sanidad · primer avance
+
+- Blade y API permiten consultar, crear y editar borradores y confirmarlos. El administrador mantiene el catálogo de tipos sanitarios. La confirmación congela detalles, verifica ubicación histórica de alimentación y descuenta existencias agregadas. Las atenciones sanitarias sin insumo quedan registradas sin salida de inventario.
+- La escritura de stock, asiento por detalle, auditoría y estado comparte una sola transacción. Se preserva la unidad de stock al crear un detalle. La hora capturada corresponde a la finca y la cabecera se guarda en UTC.
+- PHPUnit pasó 73 pruebas con 1187 aserciones en `bovicontrol_testing`. Se comprobaron confirmación repetida, límites del intervalo, stock agregado y rollback al fallar el segundo asiento de V06. V07 verificó una atención con consumo, otra sin insumo y rechazo de dosis cero. La anulación de V06 se reserva para 14b.
+- Newman pasó 36 solicitudes con 94 aserciones en bitácoras, 33 con 92 en bodega y 72 con 204 en regresión. Se verificó cobertura de las 52 definiciones de rutas Laravel. El esquema de pruebas se conservó tras PHPUnit y Newman mediante rollback. Se reutilizaron las migraciones basales.
 
 ### Bodega e insumos · reversos
 

@@ -29,7 +29,8 @@ function conteos(): array
 {
     $tablas = ['users', 'personal_access_tokens', 'auditorias', 'razas', 'categorias_animales',
         'propositos_productivos', 'animales', 'lotes', 'historial_lotes', 'roles', 'unidades_medida',
-        'categorias_insumos', 'insumos', 'movimientos_inventario', 'migrations'];
+        'categorias_insumos', 'insumos', 'movimientos_inventario', 'tipos_eventos_sanitarios',
+        'bitacoras_alimentacion', 'detalles_alimentacion', 'bitacoras_sanidad', 'detalles_sanidad', 'migrations'];
 
     return collect($tablas)->mapWithKeys(fn ($tabla) => [$tabla => DB::table($tabla)->count()])->all();
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BitacoraController;
 use App\Http\Controllers\BodegaController;
 use App\Http\Controllers\HatoController;
 use App\Http\Controllers\LoteController;
@@ -7,6 +8,7 @@ use App\Http\Controllers\SesionController;
 use App\Http\Controllers\UsuarioController;
 use App\Http\Middleware\AccesoVigente;
 use App\Models\Animal;
+use App\Models\Bitacora;
 use App\Models\Insumo;
 use App\Models\Lote;
 use App\Models\User;
@@ -18,6 +20,20 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', AccesoVigente::class])->group(function () {
+    Route::controller(BitacoraController::class)->can('operar', Bitacora::class)->group(function () {
+        Route::get('/bitacoras/{tipo}', 'index')->name('bitacoras.index');
+        Route::get('/bitacoras/{tipo}/nueva', 'formulario')->name('bitacoras.nueva');
+        Route::get('/bitacoras/{tipo}/{id}', 'show')->whereNumber('id')->name('bitacoras.show');
+        Route::get('/bitacoras/{tipo}/{id}/editar', 'formulario')->whereNumber('id')->name('bitacoras.editar');
+        Route::post('/bitacoras/{tipo}', 'store')->name('bitacoras.store');
+        Route::put('/bitacoras/{tipo}/{id}', 'update')->whereNumber('id')->name('bitacoras.update');
+        Route::post('/bitacoras/{tipo}/{id}/confirmar', 'confirmar')->whereNumber('id')->name('bitacoras.confirmar');
+        Route::get('/eventos-sanitarios', 'eventos')->name('eventos-sanitarios.index');
+        Route::post('/eventos-sanitarios', 'crearEvento')->can('administrar', Bitacora::class)->name('eventos-sanitarios.store');
+        Route::patch('/eventos-sanitarios/{evento}', 'actualizarEvento')->whereNumber('evento')
+            ->can('administrar', Bitacora::class)->name('eventos-sanitarios.update');
+    });
+
     Route::prefix('bodega')->controller(BodegaController::class)->can('consultar', Insumo::class)->group(function () {
         Route::get('/', 'index')->name('insumos.index');
         Route::get('/catalogos', 'catalogos')->name('bodega.catalogos');

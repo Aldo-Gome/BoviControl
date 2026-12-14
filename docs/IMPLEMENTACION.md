@@ -1,8 +1,8 @@
 # Plan de implementación
 
-## Tarea vigente · primer avance de alimentación y sanidad
+## Tarea vigente · anulación de bitácoras
 
-Tras la revisión y el commit del usuario de la etapa 13b, delimitar el primer avance de alimentación y sanidad con el diseño integral. Presentar el alcance en Blade, API y Postman y las pruebas de V06 y V07 correspondientes. Coordinar las futuras confirmaciones y anulaciones con el libro de bodega, los bloqueos por insumo y el historial de ubicación.
+Tras la revisión y el commit de 14a, implementar la anulación de bitácoras confirmadas de alimentación y sanidad en Blade y API. Exigir permiso de administrador y motivo, bloquear cabecera e insumos, conservar detalles y generar un reverso por salida. Probar doble anulación, restitución exacta de saldos, atención sin consumo y fallo intermedio. Completar V06 con anulación y actualizar Postman antes de continuar a producción lechera.
 
 Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas de aceptación y resultado esperado. Al terminar un avance, registrar resultados y pendientes y proponer un commit independiente para que el usuario lo realice. La revisión documental y las entregas parciales no equivalen al cierre del módulo.
 
@@ -18,6 +18,8 @@ Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas
 | 12 | Potreros y lotes | Verificado en Blade, API y Postman. Los dos escenarios concurrentes de V04 pasaron en una instancia temporal de MySQL. |
 | 13a | Bodega e insumos, primer avance | Catálogos, ficha, apertura, compras, ajustes y libro verificados en Blade y API. V05 aprobado |
 | 13b | Reversos de bodega | Validado en Blade, API y Postman. Se conservan originales, contrapartidas y conciliación del saldo. |
+| 14a | Bitácoras y confirmaciones | Blade, API y Postman. Confirmación única y rollback de V06 comprobados. V07 aprobado |
+| 14b | Anulación de bitácoras | Pendiente. Completar V06 con contrapartidas antes de producción lechera |
 
 ## Criterios de cierre por módulo
 

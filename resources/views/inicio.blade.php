@@ -14,6 +14,10 @@
         @can('consultar', App\Models\Insumo::class)
             <a class="boton" href="{{ route('insumos.index') }}">Bodega e insumos</a>
         @endcan
+        @can('operar', App\Models\Bitacora::class)
+            <a class="boton" href="{{ route('bitacoras.index', App\Enums\TipoBitacora::Alimentacion) }}">Alimentación</a>
+            <a class="boton" href="{{ route('bitacoras.index', App\Enums\TipoBitacora::Sanidad) }}">Sanidad</a>
+        @endcan
         @can('administrar', App\Models\User::class)
             <a class="boton" href="{{ route('usuarios') }}">Usuarios y auditoría</a>
         @endcan

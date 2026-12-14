@@ -29,7 +29,7 @@ class BodegaController extends Controller
             'unidades' => UnidadMedida::where('estado', 1)->where('dimension', $insumo->unidad->dimension)->orderBy('codigo')->get()]);
     }
 
-    public function formulario(?Insumo $insumo = null): View
+    public function formulario(Bodega $bodega, ?Insumo $insumo = null): View
     {
         return view('bodega.formulario', [
             'insumo' => $insumo,
@@ -37,7 +37,7 @@ class BodegaController extends Controller
                 ->orderBy('nombre')->get(),
             'unidades' => UnidadMedida::where(fn ($q) => $q->where('estado', 1)->when($insumo, fn ($q) => $q->orWhereKey($insumo->unidad_medida_id)))
                 ->orderBy('codigo')->get(),
-            'unidadFija' => $insumo && $insumo->movimientos()->exists(),
+            'unidadFija' => $insumo && $bodega->unidadEnUso($insumo),
         ]);
     }
 

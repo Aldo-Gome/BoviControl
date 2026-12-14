@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\TipoBitacora;
 use App\Models\CategoriaInsumo;
 use App\Models\Insumo;
 use App\Models\MovimientoInventario;
@@ -13,6 +14,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class Bodega
@@ -94,8 +96,8 @@ class Bodega
     {
         $id = (int) ($datos['unidad_medida_id'] ?? $insumo->unidad_medida_id);
         $cambio = $id !== $insumo->unidad_medida_id;
-        if ($insumo->exists && $cambio && $insumo->movimientos()->sharedLock()->first(['id'])) {
-            $this->conflicto('unidad_medida_id', 'La unidad de stock queda fija desde el primer movimiento.');
+        if ($insumo->exists && $cambio && $this->unidadEnUso($insumo, bloquear: true)) {
+            $this->conflicto('unidad_medida_id', 'La unidad de stock queda fija desde el primer movimiento o detalle de bitácora.');
         }
         $unidad = UnidadMedida::whereKey($id)->when($cambio, fn ($q) => $q->where('estado', 1))->sharedLock()->first();
         if (! $unidad) {
@@ -104,6 +106,18 @@ class Bodega
         if ($unidad->dimension === 'CONTEO') {
             $this->entero(BigDecimal::of($datos['stock_minimo'] ?? $insumo->stock_minimo ?? '0'), 'stock_minimo');
         }
+    }
+
+    public function unidadEnUso(Insumo $insumo, bool $bloquear = false): bool
+    {
+        foreach (['movimientos_inventario', 'detalles_alimentacion', 'detalles_sanidad'] as $tabla) {
+            $consulta = DB::table($tabla)->where('insumo_id', $insumo->id);
+            if ($bloquear ? $consulta->sharedLock()->first(['id']) : $consulta->exists()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function registrar(User $actor, Insumo $insumo, array $datos): MovimientoInventario
@@ -115,7 +129,7 @@ class Bodega
                 $this->conflicto('origen', 'La apertura solo se permite como primer asiento.');
             }
 
-            $cantidad = $this->convertir($actual, (int) $datos['unidad_medida_id'], (string) $datos['cantidad']);
+            $cantidad = $this->convertirCantidad($actual, (int) $datos['unidad_medida_id'], (string) $datos['cantidad']);
 
             return $this->asentar($actor, $actual, [
                 'sentido' => $datos['sentido'] ?? 'ENTRADA', 'cantidad' => (string) $cantidad,
@@ -188,7 +202,18 @@ class Bodega
         return $movimiento;
     }
 
-    private function convertir(Insumo $insumo, int $origen, string $valor): BigDecimal
+    // El servicio de bitácoras llama con el insumo bloqueado dentro de la confirmación.
+    public function registrarConsumo(User $actor, Insumo $insumo, TipoBitacora $tipo, int $detalle, string $cantidad): void
+    {
+        $campo = $tipo === TipoBitacora::Alimentacion ? 'detalle_alimentacion_id' : 'detalle_sanidad_id';
+        $this->asentar($actor, $insumo, [
+            'origen' => strtoupper($tipo->value), 'sentido' => 'SALIDA', 'cantidad' => $cantidad,
+            'costo_unitario' => $insumo->costo_unitario, $campo => $detalle,
+            'clave_operacion' => (string) Str::uuid(),
+        ], [$campo => $detalle]);
+    }
+
+    public function convertirCantidad(Insumo $insumo, int $origen, string $valor): BigDecimal
     {
         $ids = [$origen, $insumo->unidad_medida_id];
         $unidades = UnidadMedida::whereKey($ids)->where('estado', 1)->orderBy('id')->sharedLock()->get()->keyBy('id');

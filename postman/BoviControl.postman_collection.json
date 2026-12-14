@@ -2,7 +2,7 @@
   "info": {
     "name": "BoviControl API - ISC305",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Ejecutar los grupos de regresión y bodega por separado. La guía postman/README.md explica el aislamiento, los límites y la reversión."
+    "description": "Ejecutar regresión, bodega y bitácoras en grupos separados. La guía postman/README.md explica el aislamiento, los límites y la reversión."
   },
   "auth": {
     "type": "bearer",
@@ -3728,7 +3728,1021 @@
       ]
     },
     {
-      "name": "10 · Cierre de sesión",
+      "name": "10 · Alimentación y sanidad",
+      "item": [
+        {
+          "name": "Preparar razas para bitácoras",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/catalogos/razas",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Bitácora {{usuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('raza_bit', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preparar categorias_animales para bitácoras",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/catalogos/categorias_animales",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Bitácora {{usuario}}\",\n  \"sexo_aplicable\": \"AMBOS\",\n  \"edad_minima_meses\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('categoria_bit', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preparar propositos_productivos para bitácoras",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/catalogos/propositos_productivos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Bitácora {{usuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('proposito_bit', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar animal de bitácora",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/animales",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"arete\": \"BIT-{{usuario}}\",\n  \"sexo\": \"H\",\n  \"raza_id\": \"{{raza_bit}}\",\n  \"categoria_animal_id\": \"{{categoria_bit}}\",\n  \"proposito_productivo_id\": \"{{proposito_bit}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('animal_bit', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar lote para suministro",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/lotes",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Lote {{usuario}}\",\n  \"tipo\": \"POTRERO\",\n  \"capacidad\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('lote_bit', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ubicar animal para suministro",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/animales/{{animal_bit}}/ubicaciones",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lote_id\": \"{{lote_bit}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const ingreso = pm.response.json().data.fecha_ingreso.replace(' ', 'T').slice(0, 23) + 'Z';",
+                  "const desplazamientoHonduras = 6 * 60 * 60 * 1000;",
+                  "pm.variables.set('fecha_bit', new Date(Date.parse(ingreso) - desplazamientoHonduras + 1000).toISOString().slice(0,19));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar KG y G",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bodega/unidades",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "for (const u of pm.response.json().data) pm.variables.set('bit_' + u.codigo, u.id);",
+                  "pm.test('Factores de masa', () => pm.expect(pm.variables.get('bit_G')).to.be.a('number'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar categoría para insumo de bitácora",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bodega/categorias",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Insumos {{usuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('cat_insumo_bit', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar insumo de bitácora",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bodega/insumos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"BIT-{{usuario}}\",\n  \"nombre\": \"Insumo de prueba\",\n  \"categoria_insumo_id\": \"{{cat_insumo_bit}}\",\n  \"unidad_medida_id\": \"{{bit_KG}}\",\n  \"costo_unitario\": \"12.5000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('insumo_bit', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Abrir existencias para consumos",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bodega/insumos/{{insumo_bit}}/movimientos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": \"APERTURA\",\n  \"cantidad\": \"2\",\n  \"unidad_medida_id\": \"{{bit_KG}}\",\n  \"clave_operacion\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear borrador de alimentación",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bitacoras/alimentacion",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha\": \"{{fecha_bit}}\",\n  \"lote_id\": \"{{lote_bit}}\",\n  \"observacion\": \"Suministro de prueba\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('alimento_bit', pm.response.json().data.id);",
+                  "pm.test('data.estado', () => pm.expect(pm.response.json().data.estado).to.eql(\"BORRADOR\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Impedir confirmación vacía",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bitacoras/alimentacion/{{alimento_bit}}/confirmar",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave_confirmacion\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar detalles de alimentación",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/bitacoras/alimentacion/{{alimento_bit}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha\": \"{{fecha_bit}}\",\n  \"lote_id\": \"{{lote_bit}}\",\n  \"observacion\": \"Suministro de prueba\",\n  \"detalles\": [\n    {\n      \"animal_id\": \"{{animal_bit}}\",\n      \"insumo_id\": \"{{insumo_bit}}\",\n      \"unidad_medida_id\": \"{{bit_G}}\",\n      \"cantidad\": \"500\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('data.detalles[0].cantidad', () => pm.expect(pm.response.json().data.detalles[0].cantidad).to.eql(\"0.500000\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar borrador de alimentación",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bitacoras/alimentacion/{{alimento_bit}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('data.estado', () => pm.expect(pm.response.json().data.estado).to.eql(\"BORRADOR\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmar suministro",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bitacoras/alimentacion/{{alimento_bit}}/confirmar",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave_confirmacion\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('data.estado', () => pm.expect(pm.response.json().data.estado).to.eql(\"CONFIRMADA\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Impedir doble confirmación",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bitacoras/alimentacion/{{alimento_bit}}/confirmar",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave_confirmacion\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar suministros confirmados",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bitacoras/alimentacion?estado=CONFIRMADA&buscar=Suministro",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('meta.total', () => pm.expect(pm.response.json().meta.total).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar bitácora inexistente",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bitacoras/alimentacion/0",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear evento sanitario",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/eventos-sanitarios",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Atención {{usuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('evento_bit', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar evento sanitario",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/eventos-sanitarios/{{evento_bit}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Seguimiento {{usuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar tipo de evento",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/eventos-sanitarios/{{evento_bit}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('data.estado', () => pm.expect(pm.response.json().data.estado).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar tipos de evento",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/eventos-sanitarios",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('meta.total', () => pm.expect(pm.response.json().meta.total).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar dosis cero",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bitacoras/sanidad",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha\": \"{{fecha_bit}}\",\n  \"tipo_evento_sanitario_id\": \"{{evento_bit}}\",\n  \"detalles\": [\n    {\n      \"animal_id\": \"{{animal_bit}}\",\n      \"insumo_id\": \"{{insumo_bit}}\",\n      \"unidad_medida_id\": \"{{bit_G}}\",\n      \"cantidad\": \"0\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Guardar atención con y sin consumo",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bitacoras/sanidad",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha\": \"{{fecha_bit}}\",\n  \"tipo_evento_sanitario_id\": \"{{evento_bit}}\",\n  \"detalles\": [\n    {\n      \"animal_id\": \"{{animal_bit}}\",\n      \"insumo_id\": \"{{insumo_bit}}\",\n      \"unidad_medida_id\": \"{{bit_G}}\",\n      \"cantidad\": \"500\"\n    },\n    {\n      \"animal_id\": \"{{animal_bit}}\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('sanidad_bit', pm.response.json().data.id);",
+                  "pm.test('data.detalles[1].cantidad', () => pm.expect(pm.response.json().data.detalles[1].cantidad).to.eql(null));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Actualizar atención sanitaria",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/bitacoras/sanidad/{{sanidad_bit}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha\": \"{{fecha_bit}}\",\n  \"tipo_evento_sanitario_id\": \"{{evento_bit}}\",\n  \"observacion\": \"Control de prueba\",\n  \"detalles\": [\n    {\n      \"animal_id\": \"{{animal_bit}}\",\n      \"insumo_id\": \"{{insumo_bit}}\",\n      \"unidad_medida_id\": \"{{bit_G}}\",\n      \"cantidad\": \"500\"\n    },\n    {\n      \"animal_id\": \"{{animal_bit}}\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('data.observacion', () => pm.expect(pm.response.json().data.observacion).to.eql(\"Control de prueba\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar atención sanitaria",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bitacoras/sanidad/{{sanidad_bit}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('data.estado', () => pm.expect(pm.response.json().data.estado).to.eql(\"BORRADOR\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmar atención sanitaria",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bitacoras/sanidad/{{sanidad_bit}}/confirmar",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave_confirmacion\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('data.estado', () => pm.expect(pm.response.json().data.estado).to.eql(\"CONFIRMADA\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar sanidad confirmada",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bitacoras/sanidad?estado=CONFIRMADA",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('meta.total', () => pm.expect(pm.response.json().meta.total).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar saldo tras ambos consumos",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bodega/insumos/{{insumo_bit}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('data.stock_actual', () => pm.expect(pm.response.json().data.stock_actual).to.eql(\"1.000000\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Conciliar libro con los consumos",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bodega/insumos/{{insumo_bit}}/movimientos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Una salida por cada consumo', () => { const j = pm.response.json(); pm.expect(j.meta.total).to.equal(3); pm.expect(j.data.map(d => d.origen)).to.have.members(['APERTURA','ALIMENTACION','SANIDAD']); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11 · Cierre de sesión",
       "item": [
         {
           "name": "Cerrar sesión administrativa",

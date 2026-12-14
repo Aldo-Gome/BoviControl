@@ -1,6 +1,6 @@
 # Infraestructura REST y Sanctum
 
-Estado del 13 de diciembre de 2026. Implementación verificada hasta los reversos de bodega. Las dos carreras de V04 se comprobaron en MySQL aislado. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
+Estado del 13 de diciembre de 2026. Implementación verificada hasta la confirmación de alimentación y sanidad. Las dos carreras de V04 se comprobaron en MySQL aislado. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
 
 ## 4–5 · Infraestructura implementada
 
@@ -127,7 +127,7 @@ Además de 401, 403 y 429, se espera 404 para recursos ausentes, tipos desconoci
 
 ## 11 · Colección de Postman validada con Newman
 
-La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 43 rutas publicadas, diez carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
+La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 52 rutas Laravel publicadas, once carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
 
 El flujo captura el Bearer en memoria, usa una segunda cuenta para revocaciones y comprueba que el token cerrado deja de funcionar. Incluye 200, 201, 204, 401, 403, 404, 409, 422 y 429. Los siete intentos de login se ejecutan en orden dentro de la misma ventana. El límite de 60 solicitudes protegidas se verifica en PHPUnit. Agregar a cada módulo sus casos antes del cierre. Ver [resultados y límites de la validación](PROYECTO.md).
 
@@ -177,3 +177,23 @@ El flujo de Postman de bodega se ejecuta con `node postman/validar.cjs --bodega`
 El reverso conserva el original, copia su cantidad y su costo, invierte el sentido y actualiza el saldo dentro de la misma transacción que la auditoría. Se admiten los orígenes APERTURA, COMPRA y AJUSTE de insumos activos. Los consumos de alimentación y sanidad se revertirán desde sus bitácoras.
 
 Devuelve 404 si el insumo no existe, está dado de baja o el asiento no pertenece al insumo. Devuelve 409 ante un asiento que ya tiene contrapartida, un origen no admitido, un insumo inactivo, una clave repetida o un saldo resultante fuera de rango. Los datos inválidos devuelven 422. El libro conserva ambos asientos para conciliación.
+
+## 14a · Alimentación y sanidad
+
+Las rutas usan `/api/v1`. Administrador y operador registran borradores, consultan y confirman. Solo el administrador gestiona el catálogo de eventos sanitarios.
+
+| Método y ruta | Operación |
+| --- | --- |
+| GET `/bitacoras/{tipo}` | 200 con listado paginado. Filtrar por `estado` o buscar en la observación mediante `buscar`. |
+| POST `/bitacoras/{tipo}` | 201 con Location, cabecera y detalles del borrador. |
+| GET `/bitacoras/{tipo}/{id}` | 200 con detalle, fecha UTC y fecha local. |
+| PUT `/bitacoras/{tipo}/{id}` | 200. Sustituye cabecera y detalles del borrador. Enviar la lista completa para conservar los detalles. |
+| POST `/bitacoras/{tipo}/{id}/confirmar` | 200. Recibe `clave_confirmacion` UUID. Congela los detalles y registra las salidas. |
+| GET `/eventos-sanitarios`, GET `/eventos-sanitarios/{id}` | 200 con catálogo paginado o detalle. |
+| POST `/eventos-sanitarios`, PATCH `/eventos-sanitarios/{id}` | 201 o 200. El nombre es único. La edición permite activar o desactivar con `estado`. |
+
+El tipo es `alimentacion` o `sanidad`. Enviar `fecha` local de Tegucigalpa en formato `AAAA-MM-DDTHH:mm` con segundos opcionales y, si se requiere, `observacion`. Alimentación requiere `lote_id`. Sanidad requiere `tipo_evento_sanitario_id`. Cada detalle lleva `animal_id`. Para consumos enviar juntos `insumo_id`, `cantidad` decimal positiva y `unidad_medida_id` de captura. La respuesta devuelve la cantidad ya convertida y la unidad de stock. Sanidad admite atenciones sin consumo omitiendo los tres campos y permite `proxima_aplicacion` y `observacion` por detalle.
+
+Confirmar exige al menos un detalle. Alimentación comprueba pertenencia al lote durante el intervalo `[ingreso, salida)` de la fecha de suministro. El stock se evalúa sumando los consumos del mismo insumo. El estado, los asientos, el saldo y la auditoría se confirman en una transacción. Un segundo intento sobre la misma bitácora recibe 409 y conserva el libro; también reciben 409 la edición de una confirmada, la ubicación incompatible y las existencias insuficientes. Las validaciones de entrada devuelven 422.
+
+Ejecutar `node postman/validar.cjs --bitacoras` para comprobar el flujo. La anulación con contrapartidas pertenece al siguiente avance.

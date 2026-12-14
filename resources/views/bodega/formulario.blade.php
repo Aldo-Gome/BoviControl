@@ -19,7 +19,7 @@
                     @endforeach
                 </select></label>
                 @if($unidadFija)
-                    <p>Unidad de stock: {{ $insumo->unidad->codigo }}. Quedó fija con el primer movimiento.</p>
+                    <p>Unidad de stock: {{ $insumo->unidad->codigo }}. Ya se usa en un movimiento o detalle de bitácora.</p>
                 @else
                     <label>Unidad de stock<select name="unidad_medida_id" required>
                         @foreach($unidades as $unidad)
