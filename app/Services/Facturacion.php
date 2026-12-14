@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Animal;
 use App\Models\Cliente;
 use App\Models\EntregaLeche;
+use App\Models\EntregaSemanalLeche;
 use App\Models\Factura;
 use App\Models\Lote;
 use App\Models\MetodoPago;
@@ -239,6 +240,10 @@ class Facturacion
         if (isset($filtros['estado'])) {
             $consulta->where('estado', $filtros['estado']);
         }
+        if (($filtros['canal'] ?? null) === 'ganado') {
+            $consulta->whereNull('entrega_semanal_leche_id')
+                ->whereDoesntHave('detalles', fn ($q) => $q->where('tipo', 'LECHE'));
+        }
         if (isset($filtros['cliente_id'])) {
             $consulta->where('cliente_id', $filtros['cliente_id']);
         }
@@ -271,9 +276,9 @@ class Facturacion
             ]);
     }
 
-    public function guardarBorrador(User $actor, array $datos, ?int $id = null): Factura
+    public function guardarBorrador(User $actor, array $datos, ?int $id = null, ?EntregaSemanalLeche $semanal = null): Factura
     {
-        return DB::transaction(function () use ($actor, $datos, $id) {
+        return DB::transaction(function () use ($actor, $datos, $id, $semanal) {
             $this->autorizar($actor, 'operar');
             $factura = $id ? Factura::lockForUpdate()->findOrFail($id) : new Factura;
             if ($factura->exists && $factura->estado !== 'BORRADOR') {
@@ -288,13 +293,22 @@ class Facturacion
             }
 
             [$detalles, $totales] = $this->normalizarDetalles($datos['detalles'] ?? []);
-            $campos = ['serie_facturacion_id', 'cliente_id', 'subtotal', 'descuento', 'impuesto', 'total', 'estado'];
+            if ($factura->entrega_semanal_leche_id !== null) {
+                $this->conflicto('entrega', 'La factura semanal conserva los litros de su entrega. Anula el borrador si necesitas sustituirlo.');
+            }
+            if (! $semanal && ! (app()->environment('testing') && config('bovicontrol.facturacion.leche_directa'))
+                && (collect($detalles)->contains('tipo', 'LECHE')
+                    || ($id && $this->filas($factura)->where('tipo', 'LECHE')->sharedLock()->exists()))) {
+                $this->conflicto('detalles', 'Usa el circuito de leche y selecciona una entrega semanal.');
+            }
+            $campos = ['serie_facturacion_id', 'cliente_id', 'entrega_semanal_leche_id', 'subtotal', 'descuento', 'impuesto', 'total', 'estado'];
             $antes = $id ? $factura->only($campos) + ['detalles' => $this->filas($factura)->get()->all()] : null;
 
             $factura->forceFill([
                 'serie_facturacion_id' => $datos['serie_facturacion_id'],
                 'cliente_id' => $datos['cliente_id'],
                 'moneda' => 'HNL',
+                'entrega_semanal_leche_id' => $semanal?->id,
                 'subtotal' => $totales['subtotal'],
                 'descuento' => $totales['descuento'],
                 'impuesto' => $totales['impuesto'],
@@ -359,6 +373,12 @@ class Facturacion
             $detalles = $this->filas($factura)->sharedLock()->get();
             if ($detalles->isEmpty()) {
                 $this->conflicto('detalles', 'Agrega al menos una línea antes de emitir.');
+            }
+
+            if ($factura->entrega_semanal_leche_id !== null) {
+                LecheSemanal::exigirSabado(EntregaSemanalLeche::findOrFail($factura->entrega_semanal_leche_id)->fecha_cierre);
+            } elseif (! (app()->environment('testing') && config('bovicontrol.facturacion.leche_directa')) && $detalles->contains('tipo', 'LECHE')) {
+                $this->conflicto('detalles', 'Emite la leche desde una entrega semanal.');
             }
 
             $productoIds = $detalles->pluck('producto_id')->unique()->sort()->values();
@@ -531,6 +551,10 @@ class Facturacion
                     return $existente->load('metodo');
                 }
                 $this->conflicto('clave_operacion', 'La clave de operación ya fue utilizada.');
+            }
+
+            if ($factura->entrega_semanal_leche_id !== null) {
+                LecheSemanal::exigirSabado(EntregaSemanalLeche::findOrFail($factura->entrega_semanal_leche_id)->fecha_cierre);
             }
 
             if (! MetodoPago::whereKey($datos['metodo_pago_id'])->where('estado', 1)->sharedLock()->first(['id'])) {

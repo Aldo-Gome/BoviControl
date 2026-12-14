@@ -14,15 +14,17 @@
     <div class="page-head">
         <div>
             <a class="pill-volver" href="{{ route('inicio') }}">← Volver al inicio</a>
-            <h1>Facturación</h1>
+            <h1>{{ ($filtros['canal'] ?? null) === 'ganado' ? 'Venta de ganado' : 'Facturación' }}</h1>
             <p class="page-sub">Comprobantes en HNL, cobros y cartera de leche y ganado.</p>
         </div>
         <div class="page-actions">
+            <a class="boton boton-sec" href="{{ route('facturacion.leche.index') }}">Venta de leche</a>
+            <a class="boton boton-sec" href="{{ route('facturacion.ganado') }}">Venta de ganado</a>
             <a class="boton boton-sec" href="{{ route('facturacion.clientes') }}">Clientes</a>
             <a class="boton boton-sec" href="{{ route('facturacion.catalogos') }}">Productos, series y métodos</a>
             <a class="boton" href="{{ route('facturacion.nueva') }}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                Nuevo borrador
+                Nueva venta de ganado
             </a>
         </div>
     </div>
@@ -76,7 +78,7 @@
     <section>
         <form
             class="filter-bar"
-            action="{{ route('facturacion.index') }}"
+            action="{{ route(($filtros['canal'] ?? null) === 'ganado' ? 'facturacion.ganado' : 'facturacion.index') }}"
             x-data="{ enviando: false }"
             @submit="enviando = true"
         >

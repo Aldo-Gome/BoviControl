@@ -28,6 +28,12 @@ La migración 09 crea `lotes_ganado` y `lote_ganado_animal`. Las tablas basales 
 
 En `entregas_leche` el nuevo `lote_ganado_id` permite registrar un ordeño por clasificación. Los registros anteriores conservan `lote_id`. Un CHECK exige exactamente uno de los dos orígenes y el índice del lote de ganado asegura una sola entrega vigente por fecha y turno. El ordeño nuevo consulta miembros actuales y el registro confirmado conserva sus detalles originales. La huella siguiente corresponde a las 27 tablas basales.
 
+## Evolución · entrega semanal de leche
+
+La migración 10 añade `entregas_semanales_leche` y `entrega_semanal_origenes`. La cabecera identifica el sábado de cierre y la cantidad físicamente entregada. Cada origen reserva cantidad de un ordeño confirmado de la semana. La aplicación distribuye los litros por fecha e ID y el detalle comercial conserva las referencias diarias requeridas por V13. Un ordeño asociado ya no puede anularse, aunque la entrega semanal aún no tenga factura.
+
+`facturas.entrega_semanal_leche_id` vincula la factura con la entrega. La columna generada `entrega_semanal_vigente_id` con índice único permite una factura vigente y mantiene folios anulados. Se conservan los saldos comerciales derivados, los movimientos de pago y las facturas previas. El sábado de cierre se evalúa en America/Tegucigalpa. La huella siguiente sigue describiendo el esquema basal de 27 tablas.
+
 ## Huella para la comparación
 
 | Indicador funcional | Esperado |

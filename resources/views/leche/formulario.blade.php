@@ -1,8 +1,8 @@
 @extends('base')
-@section('titulo', $entrega ? 'Editar entrega de leche' : 'Nueva entrega de leche')
+@section('titulo', $entrega ? 'Editar registro de ordeño' : 'Nuevo registro de ordeño')
 @section('contenido')
     <a href="{{ $entrega ? route('leche.show', $entrega) : route('leche.index') }}">← Producción lechera</a>
-    <h1>{{ $entrega ? 'Editar borrador #' . $entrega->id : 'Nueva entrega de leche' }}</h1>
+    <h1>{{ $entrega ? 'Editar borrador #' . $entrega->id : 'Nuevo registro de ordeño' }}</h1>
     <section>
         <p>Hora de corte de finca ({{ config('bovicontrol.zona') }}): AM {{ $cortes['AM'] }} · PM {{ $cortes['PM'] }}.</p>
         @php($esRegistroDeUbicacion = $entrega && $entrega->lote_id)

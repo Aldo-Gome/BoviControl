@@ -9,6 +9,9 @@
             · Cliente: {{ $factura->cliente_nombre ?: $factura->cliente?->nombre }}
             @if($factura->cliente_documento) ({{ $factura->cliente_documento }}) @endif
             · Moneda: {{ $factura->moneda }}</p>
+        @if($factura->entregaSemanal)
+            <p><a href="{{ route('facturacion.leche.show', $factura->entregaSemanal) }}">Entrega semanal del {{ $factura->entregaSemanal->fecha_cierre }}</a></p>
+        @endif
         @if($factura->emitido_at)
             <p>Emitida el {{ \Carbon\CarbonImmutable::parse($factura->emitido_at, 'UTC')->setTimezone(config('bovicontrol.zona', 'America/Tegucigalpa'))->format('d/m/Y H:i:s') }} (hora de la finca).</p>
         @endif
@@ -27,8 +30,10 @@
         @endif
         @if($factura->estado === 'BORRADOR')
             <div class="acciones">
-                <a class="boton" href="{{ route('facturacion.editar', $factura) }}">Editar borrador</a>
-                @if($detalles->isNotEmpty())
+                @unless($factura->entregaSemanal)
+                    <a class="boton" href="{{ route('facturacion.editar', $factura) }}">Editar borrador</a>
+                @endunless
+                @if($detalles->isNotEmpty() && $puedeOperarSemana)
                     <form method="post" action="{{ route('facturacion.emitir', $factura) }}">
                         @csrf
                         <input type="hidden" name="clave_emision" value="{{ old('clave_emision', (string) Illuminate\Support\Str::uuid()) }}">
@@ -67,7 +72,7 @@
             @endif
         @endcan
     </section>
-    @if($factura->estado === 'EMITIDA' && $cartera['saldo_pendiente'] !== '0.00')
+    @if($factura->estado === 'EMITIDA' && $cartera['saldo_pendiente'] !== '0.00' && $puedeOperarSemana)
         <section>
             <h2>Registrar cobro</h2>
             <form method="post" class="rejilla" action="{{ route('facturacion.pagos.store', $factura) }}">

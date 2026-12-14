@@ -250,6 +250,10 @@ class ProduccionLeche
                 $this->conflicto('estado', 'Solo se puede anular una entrega confirmada.');
             }
 
+            if (DB::table('entrega_semanal_origenes')->where('entrega_leche_id', $entrega->id)->sharedLock()->exists()) {
+                $this->conflicto('estado', 'El ordeño forma parte de una entrega semanal registrada.');
+            }
+
             $facturada = DB::table('detalles_facturas')
                 ->where('entrega_leche_id', $entrega->id)
                 ->where('tipo', 'LECHE')

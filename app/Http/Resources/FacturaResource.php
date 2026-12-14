@@ -15,7 +15,7 @@ class FacturaResource extends JsonResource
         $cartera = app(Facturacion::class)->cartera($this->resource);
 
         return $this->resource->only([
-            'id', 'serie_facturacion_id', 'cliente_id', 'correlativo', 'numero_factura', 'moneda', 'estado',
+            'id', 'entrega_semanal_leche_id', 'serie_facturacion_id', 'cliente_id', 'correlativo', 'numero_factura', 'moneda', 'estado',
         ]) + [
             'subtotal' => (string) BigDecimal::of((string) $this->subtotal)->toScale(2),
             'descuento' => (string) BigDecimal::of((string) $this->descuento)->toScale(2),

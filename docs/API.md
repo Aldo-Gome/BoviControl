@@ -127,7 +127,7 @@ Además de 401, 403 y 429, se espera 404 para recursos ausentes, tipos desconoci
 
 ## 11 · Colección de Postman validada con Newman
 
-La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 90 rutas Laravel publicadas, trece carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
+La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 96 rutas Laravel publicadas, catorce carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
 
 El flujo captura el Bearer en memoria, usa una segunda cuenta para revocaciones y comprueba que el token cerrado deja de funcionar. Incluye 200, 201, 204, 401, 403, 404, 409, 422 y 429. Los siete intentos de login se ejecutan en orden dentro de la misma ventana. El límite de 60 solicitudes protegidas se verifica en PHPUnit. Agregar a cada módulo sus casos antes del cierre. Ver [resultados y límites de la validación](PROYECTO.md).
 
@@ -252,3 +252,20 @@ Ejecutar `node postman/validar.cjs --facturacion` para comprobar el flujo en Pos
 - `GET /api/v1/lotes-ganado` y `GET /api/v1/lotes-ganado/{id}` consultan grupos y sus miembros. `POST` en la colección y `PUT` en el detalle los administran. Enviar `nombre`, `estado` y la lista completa `animales` con IDs de animales activos. Crear o editar una clasificación no mueve animales. El listado y la consulta están disponibles al operador y administrador. Las escrituras requieren administrador.
 - `GET /api/v1/lotes-ganado/{id}/vacas?fecha=AAAA-MM-DD` devuelve las hembras activas de la clasificación aptas para la fecha. Blade usa la consulta equivalente con sesión para cargar una fila por vaca. Los litros se capturan por animal.
 - Para registrar ordeño por clasificación, enviar `lote_ganado_id` en `/api/v1/entregas-leche`. El parámetro `lote_id` se conserva por compatibilidad con la ubicación histórica y es mutuamente excluyente. El listado admite el filtro `lote_ganado_id`. Los casos nuevos se ejecutan con `node postman/validar.cjs --leche`.
+
+## Entregas semanales y venta de ganado
+
+Bajo `/api/v1/facturacion`, con permiso de facturación:
+
+| Ruta | Operación |
+| --- | --- |
+| GET `/leche/entregas-semanales` y GET `/leche/entregas-semanales/{id}` | Listar y consultar entregas, orígenes de ordeño y facturas relacionadas. |
+| POST `/leche/entregas-semanales` | Registrar `fecha_cierre`, `litros_entregados` y `observacion` opcional. Devuelve 201. |
+| POST `/leche/entregas-semanales/{id}/facturas` | Crear un borrador con `cliente_id`, `serie_facturacion_id`, `producto_id` de tipo LECHE y precio o tasa opcionales. Los litros vienen de la entrega. Devuelve 201 con Location. |
+| GET y POST `/ganado/facturas` | Listar y crear ventas de ganado. El alta recibe el contrato habitual de borrador con líneas GANADO. |
+
+La fecha de cierre es el sábado posterior al último viernes del período. El sábado de cierre se excluye del cálculo de litros. Registrar, crear factura, emitir y cobrar leche semanal requieren que ese sábado sea el día local actual. Se reutilizan los endpoints de emisión, pagos, reversos y anulación. Los reintentos idempotentes ya procesados conservan su resultado. La regla de sábado no cambia los cobros de facturas históricas emitidas sin una entrega semanal.
+
+Devuelve 409 si los litros superan lo disponible, la fecha no es el sábado de cierre, existe otra factura vigente de la semana o se intenta usar leche directa en un borrador de ganado. Una factura semanal toma sus orígenes y cantidades de la entrega registrada. No admite edición de líneas. Para corregir un borrador comercial, anularlo y crear otro mientras corresponda el cierre. Los importes conservan el redondeo de la facturación por línea.
+
+Validar con `node postman/validar.cjs --leche-semanal`. El adaptador de pruebas fija el sábado de la operación sin cambiar el reloj de autenticación.

@@ -18,6 +18,13 @@ Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores 
 
 **Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. Los reversos de bodega quedaron en `55d0183`. El primer avance de alimentación y sanidad quedó en `3c8f288` y su anulación en `c2409dd`. El primer avance de producción lechera quedó en `a55020f` y su anulación en `2351055`. Facturación quedó en `3f7a94a`, `e3c0540` y `519e57f`. La conciliación final y evidencias (V13 y §2.12) quedan listas para revisión.
 
+### Entrega semanal de leche · 14 de diciembre de 2026
+
+- Blade y API separan la venta de ganado de la venta de leche. La entrega semanal registra los litros realmente entregados y los ordeños confirmados que los respaldan. Se conserva la producción diaria como registro independiente.
+- El cierre toma del sábado previo al viernes. Registrar la entrega, generar su factura, emitirla y cobrarla requiere el sábado de cierre local. Los comprobantes anteriores permanecen consultables y conservan sus folios y cobros.
+- PHPUnit pasó 101 pruebas y 1696 aserciones. Newman pasó 35 solicitudes y 86 aserciones de leche semanal y 39 solicitudes y 94 aserciones de regresión de facturación, con rollback. Se verificaron corte de fechas, conciliación del volumen, unicidad de factura, rechazo fuera de fecha y cobro idempotente.
+- La migración 10 se aplicó en `bovicontrol_testing`. Para probar el flujo en la demo debe aplicarse primero en ese esquema tras verificar el destino efectivo.
+
 ### Ajuste de lotes de ganado y ordeño · 14 de diciembre de 2026
 
 - Separamos las clasificaciones de ganado de los potreros y corrales. Los potreros y corrales conservan cupos, ocupación, alimentación y traslados. En un lote de ganado se pueden clasificar animales de distintas ubicaciones.

@@ -23,6 +23,7 @@ use App\Models\Producto;
 use App\Models\SerieFacturacion;
 use App\Models\UnidadMedida;
 use App\Services\Facturacion;
+use App\Services\LecheSemanal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -33,16 +34,26 @@ class FacturacionController extends Controller
 
     public function index(ListarFacturasRequest $request): View
     {
+        return $this->listado($request->validated());
+    }
+
+    public function ganado(ListarFacturasRequest $request): View
+    {
+        return $this->listado(['canal' => 'ganado'] + $request->validated());
+    }
+
+    private function listado(array $filtros): View
+    {
         return view('facturacion.index', [
-            'lista' => $this->facturacion->listarFacturas($request->validated()),
-            'filtros' => $request->validated(),
+            'lista' => $this->facturacion->listarFacturas($filtros),
+            'filtros' => $filtros,
             'clientes' => Cliente::orderBy('nombre')->get(['id', 'nombre']),
         ]);
     }
 
     public function show(Factura $factura): View
     {
-        $factura->load(['cliente', 'serie']);
+        $factura->load(['cliente', 'serie', 'entregaSemanal']);
         $pagos = $this->facturacion->pagosFactura($factura);
 
         return view('facturacion.detalle', [
@@ -50,6 +61,7 @@ class FacturacionController extends Controller
             'detalles' => $this->facturacion->detalleFactura($factura),
             'pagos' => $pagos,
             'revertidos' => $pagos->pluck('reversa_de_id')->filter()->flip(),
+            'puedeOperarSemana' => ! $factura->entregaSemanal || LecheSemanal::hoy()->toDateString() === $factura->entregaSemanal->fecha_cierre,
             'cartera' => $this->facturacion->cartera($factura),
             'metodos' => MetodoPago::where('estado', 1)->orderBy('nombre')->get(),
             'lotes' => Lote::where('estado', 1)->orderBy('nombre')->get(['id', 'nombre']),
@@ -60,6 +72,8 @@ class FacturacionController extends Controller
     {
         abort_if($factura && $factura->estado !== 'BORRADOR', 409);
 
+        $historica = app()->environment('testing') && config('bovicontrol.facturacion.leche_directa');
+        abort_if($factura && ($factura->entrega_semanal_leche_id || (! $historica && $factura->detalles()->where('tipo', 'LECHE')->exists())), 409);
         $detalles = $factura ? $this->facturacion->detalleFactura($factura)->map(fn ($d) => [
             'producto_id' => $d->producto_id,
             'animal_id' => $d->animal_id,
@@ -76,9 +90,10 @@ class FacturacionController extends Controller
             'detalles' => $detalles,
             'series' => SerieFacturacion::where('estado', 1)->orderBy('prefijo')->get(),
             'clientes' => Cliente::where('estado', 1)->orderBy('nombre')->get(),
-            'productos' => Producto::with('unidad')->where('estado', 1)->orderBy('nombre')->get(),
+            'productos' => Producto::with('unidad')->where('estado', 1)->when(! $historica, fn ($q) => $q->where('tipo', 'GANADO'))->orderBy('nombre')->get(),
             'animales' => Animal::where('estado', 'ACTIVO')->orderBy('arete')->get(['id', 'arete', 'alias']),
-            'entregas' => EntregaLeche::with(['lote', 'loteGanado'])->where('estado', 'CONFIRMADA')->orderByDesc('fecha')->orderByDesc('id')->get(),
+            'flujoAnterior' => $historica,
+            'entregas' => $historica ? EntregaLeche::with(['lote', 'loteGanado'])->where('estado', 'CONFIRMADA')->orderByDesc('fecha')->orderByDesc('id')->get() : collect(),
         ]);
     }
 

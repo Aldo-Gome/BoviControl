@@ -21,6 +21,7 @@ class ConciliacionFinalTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['bovicontrol.facturacion.leche_directa' => true]);
         $this->assertSame('bovicontrol_testing', DB::selectOne('SELECT DATABASE() AS destino')->destino);
         DB::beginTransaction();
         $this->beforeApplicationDestroyed(fn () => DB::rollBack());

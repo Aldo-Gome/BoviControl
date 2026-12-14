@@ -23,7 +23,7 @@
         <div class="page-actions">
             <a class="boton" href="{{ route('leche.nueva') }}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                Nueva entrega
+                Nuevo registro de ordeño
             </a>
         </div>
     </div>
@@ -31,7 +31,7 @@
     <div class="kpi-grid">
         <article class="kpi-card" style="--kpi-idx: 0">
             <div class="kpi-top">
-                <span>Total entregas</span>
+                <span>Total ordeños</span>
                 <span class="kpi-icon" aria-hidden="true">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2h8l1 4v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6l1-4Z"/><path d="M7 10h10"/></svg>
                 </span>
@@ -64,7 +64,7 @@
 
         <article class="kpi-card" style="--kpi-idx: 3">
             <div class="kpi-top">
-                <span>Disponibles</span>
+                <span>Sin facturar</span>
                 <span class="kpi-icon oro" aria-hidden="true">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
                 </span>
@@ -128,13 +128,13 @@
                 <table>
                     <thead>
                         <tr>
-                            <th>Entrega</th>
+                            <th>Ordeño</th>
                             <th>Fecha</th>
                             <th>Turno</th>
                             <th>Lote</th>
                             <th>Estado</th>
                             <th class="num-col">Producción (L)</th>
-                            <th class="num-col">Disponibles (L)</th>
+                            <th class="num-col">Sin facturar (L)</th>
                             <th>Acción</th>
                         </tr>
                     </thead>
@@ -152,7 +152,7 @@
                             @endphp
                             <tr class="anim-fila" style="--fila-idx: {{ $loop->index }}">
                                 <td class="code-col">
-                                    <a href="{{ route('leche.show', $entrega) }}">Entrega #{{ $entrega->id }}</a>
+                                    <a href="{{ route('leche.show', $entrega) }}">Ordeño #{{ $entrega->id }}</a>
                                 </td>
                                 <td>{{ $entrega->fecha }}</td>
                                 <td><strong>{{ $entrega->turno }}</strong></td>

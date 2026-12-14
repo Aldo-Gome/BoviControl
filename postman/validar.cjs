@@ -7,19 +7,21 @@ const collection = require('./BoviControl.postman_collection.json');
 const environment = require('./Testing.postman_environment.json');
 
 async function validar() {
-    const desktop = process.argv[2] === '--postman';
-    const bodega = process.argv[2] === '--bodega';
-    const bitacoras = process.argv[2] === '--bitacoras';
-    const leche = process.argv[2] === '--leche';
-    const facturacion = process.argv[2] === '--facturacion';
+    const desktop = process.argv.includes('--postman');
+    const bodega = process.argv.includes('--bodega');
+    const bitacoras = process.argv.includes('--bitacoras');
+    const leche = process.argv.includes('--leche');
+    const facturacion = process.argv.includes('--facturacion');
+    const semanal = process.argv.includes('--leche-semanal');
     collection.item = collection.item.filter(folder => {
         if (folder.name.endsWith('· Bodega e insumos')) return bodega;
         if (folder.name.endsWith('· Alimentación y sanidad')) return bitacoras;
         if (folder.name.endsWith('· Producción lechera')) return leche;
         if (folder.name.endsWith('· Facturación')) return facturacion;
-        return !(bodega || bitacoras || leche || facturacion) || folder.name.startsWith('01 ·') || folder.name.endsWith('· Cierre de sesión');
+        if (folder.name.endsWith('· Leche semanal')) return semanal;
+        return !(bodega || bitacoras || leche || facturacion || semanal) || folder.name.startsWith('01 ·') || folder.name.endsWith('· Cierre de sesión');
     });
-    const estados = leche || facturacion ? [200, 201, 401, 404, 409, 422]
+    const estados = leche || facturacion || semanal ? [200, 201, 401, 404, 409, 422]
         : (bodega || bitacoras ? [200, 201, 204, 401, 404, 409, 422] : [200, 201, 204, 401, 403, 404, 409, 422, 429]);
     const clave = desktop ? process.env.BOVI_POSTMAN_CLAVE || '' : '';
     if (desktop && !/^[a-zA-Z0-9_-]{16,64}$/.test(clave)) {
@@ -36,6 +38,7 @@ async function validar() {
             DB_CONNECTION: 'mysql', DB_DATABASE: 'bovicontrol_testing', DB_URL: '',
             CACHE_STORE: 'array', SESSION_DRIVER: 'array', QUEUE_CONNECTION: 'sync',
             LOG_CHANNEL: 'null', BOVI_POSTMAN_CLAVE: clave,
+            BOVI_LECHE_SEMANAL: semanal ? '1' : '0', BOVI_FACTURACION_HISTORICA: facturacion ? '1' : '0',
         },
         stdio: ['pipe', 'pipe', 'ignore'],
     });

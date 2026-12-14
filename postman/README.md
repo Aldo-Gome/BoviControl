@@ -1,10 +1,10 @@
 # BoviControl API - ISC305
 
-La [colección v2.1](BoviControl.postman_collection.json) y la [plantilla de entorno](Testing.postman_environment.json) se ejecutan juntas en una iteración por grupo de pruebas. Ver el [contrato de las 90 rutas](../docs/API.md). El primer GET verifica que el adaptador transaccional respondió antes de habilitar las demás solicitudes.
+La [colección v2.1](BoviControl.postman_collection.json) y la [plantilla de entorno](Testing.postman_environment.json) se ejecutan juntas en una iteración por grupo de pruebas. Ver el [contrato de las 96 rutas](../docs/API.md). El primer GET verifica que el adaptador transaccional respondió antes de habilitar las demás solicitudes.
 
 ## Ejecución automática desde la raíz
 
-Se necesitan PHP 8.4 con dependencias de Composer, Node.js con npm y el MySQL local de pruebas instalado según [Base de datos](../docs/BASE_DE_DATOS.md). Usar la conexión privada local sin caché de configuración. Se requieren las ocho migraciones, los tres roles activos, las cinco unidades y cero usuarios en `bovicontrol_testing`. No ejecutar otras pruebas simultáneamente.
+Se necesitan PHP 8.4 con dependencias de Composer, Node.js con npm y el MySQL local de pruebas instalado según [Base de datos](../docs/BASE_DE_DATOS.md). Usar la conexión privada local sin caché de configuración. Se requieren las diez migraciones, los tres roles activos, las cinco unidades y cero usuarios en `bovicontrol_testing`. No ejecutar otras pruebas simultáneamente.
 
 Instalar Newman una vez en la carpeta ignorada de pruebas. En Windows se puede usar `npm.cmd`.
 
@@ -15,14 +15,15 @@ node postman/validar.cjs --bodega
 node postman/validar.cjs --bitacoras
 node postman/validar.cjs --leche
 node postman/validar.cjs --facturacion
+node postman/validar.cjs --leche-semanal
 ```
 
-El ejecutor abre un puerto temporal en 127.0.0.1 y genera en memoria un administrador de prueba y una clave aleatoria. Newman importa los dos JSON en un proceso limpio. La regresión registra 72 solicitudes y 204 aserciones. Bodega registra 33 solicitudes y 92 aserciones. Alimentación y sanidad registra 42 solicitudes y 111 aserciones. Producción lechera registra 36 solicitudes y 91 aserciones. Facturación registra 39 solicitudes y 94 aserciones. Ejecutar cada comando por separado para usar un administrador y una ventana de limitación propios. Todos deben terminar con cero fallos y rollback confirmado. Un error de ejecución, una solicitud omitida o una comprobación fallida producen una salida distinta de cero.
+El ejecutor abre un puerto temporal en 127.0.0.1 y genera en memoria un administrador de prueba y una clave aleatoria. Newman importa los dos JSON en un proceso limpio. La regresión registra 72 solicitudes y 204 aserciones. Bodega registra 33 solicitudes y 92 aserciones. Alimentación y sanidad registra 42 solicitudes y 111 aserciones. Producción lechera registra 36 solicitudes y 91 aserciones. Facturación histórica registra 39 solicitudes y 94 aserciones. Leche semanal registra 35 solicitudes y 86 aserciones. La fecha del corte semanal se fija solo en el adaptador transaccional. Ejecutar cada comando por separado para usar un administrador y una ventana de limitación propios. Todos deben terminar con cero fallos y rollback confirmado. Un error de ejecución, una solicitud omitida o una comprobación fallida producen una salida distinta de cero.
 
 ## Postman Desktop
 
 1. Importar ambos JSON en un espacio local sin sincronización. Seleccionar **BoviControl ISC305 · Testing**. Mantener vacíos los valores compartidos. No guardar respuestas reales como ejemplos ni exportar el entorno poblado.
-2. Preparar el Collection Runner con una iteración, sin demoras, sin persistir variables ni respuestas. Para regresión seleccionar 01–08 y 13. Para bodega seleccionar 01, 09 y 13. Para alimentación y sanidad seleccionar 01, 10 y 13. Para producción lechera seleccionar 01, 11 y 13. Para facturación seleccionar 01, 12 y 13. Iniciar un adaptador nuevo para cada grupo. Mantener desactivada la redirección automática. Usar el cliente local, sin proxy para 127.0.0.1.
+2. Preparar el Collection Runner con una iteración, sin demoras, sin persistir variables ni respuestas. Para regresión seleccionar 01–08 y 14. Para bodega seleccionar 01, 09 y 14. Para alimentación y sanidad seleccionar 01, 10 y 14. Para producción lechera seleccionar 01, 11 y 14. Para facturación histórica seleccionar 01, 12 y 14 y arrancar con `--postman --facturacion`. Para leche semanal seleccionar 01, 13 y 14 y arrancar con `--postman --leche-semanal`. Iniciar un adaptador nuevo para cada grupo. Mantener desactivada la redirección automática. Usar el cliente local, sin proxy para 127.0.0.1.
 3. Desde la raíz en PowerShell 7 ejecutar el bloque siguiente. Elegir una clave **desechable** de 16 a 64 caracteres entre letras ASCII, números, guion y guion bajo. Usar esa misma clave solo en el valor local secreto de `password`.
 
 ```powershell

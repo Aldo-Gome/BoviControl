@@ -197,7 +197,7 @@ class ProduccionLecheTest extends TestCase
         ])->assertRedirect("/produccion-leche/$id");
 
         $this->get("/produccion-leche/$id")->assertOk()->assertSee('Confirmada')->assertSee('20.75 L');
-        $this->get('/produccion-leche?turno=AM&estado=CONFIRMADA')->assertOk()->assertSee("Entrega #$id");
+        $this->get('/produccion-leche?turno=AM&estado=CONFIRMADA')->assertOk()->assertSee("Ordeño #$id");
     }
 
     public function test_reglas_de_intervalo_elegibilidad_y_unicidad_en_api(): void

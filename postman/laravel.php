@@ -25,6 +25,12 @@ if ($app->configurationIsCached() || ! $app->environment('testing')
     exit(2);
 }
 
+// Solo el adaptador aislado habilita los escenarios de regresión anteriores y la fecha fija de demo.
+config([
+    'bovicontrol.facturacion.leche_directa' => getenv('BOVI_FACTURACION_HISTORICA') === '1',
+    'bovicontrol.facturacion.fecha_semanal_pruebas' => getenv('BOVI_LECHE_SEMANAL') === '1' ? '2026-12-19 09:00:00' : null,
+]);
+
 function conteos(): array
 {
     $tablas = ['users', 'personal_access_tokens', 'auditorias', 'razas', 'categorias_animales',
@@ -32,6 +38,7 @@ function conteos(): array
         'categorias_insumos', 'insumos', 'movimientos_inventario', 'tipos_eventos_sanitarios',
         'bitacoras_alimentacion', 'detalles_alimentacion', 'bitacoras_sanidad', 'detalles_sanidad',
         'lotes_ganado', 'lote_ganado_animal', 'entregas_leche', 'detalles_entregas_leche',
+        'entregas_semanales_leche', 'entrega_semanal_origenes',
         'clientes', 'productos', 'metodos_pago', 'series_facturacion', 'facturas', 'detalles_facturas', 'pagos_facturas',
         'migrations'];
 

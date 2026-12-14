@@ -4,6 +4,7 @@ use App\Http\Controllers\BitacoraController;
 use App\Http\Controllers\BodegaController;
 use App\Http\Controllers\FacturacionController;
 use App\Http\Controllers\HatoController;
+use App\Http\Controllers\LecheSemanalController;
 use App\Http\Controllers\LoteController;
 use App\Http\Controllers\LoteGanadoController;
 use App\Http\Controllers\ProduccionLecheController;
@@ -25,6 +26,13 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', AccesoVigente::class])->group(function () {
+    Route::prefix('facturacion/leche')->name('facturacion.leche.')->controller(LecheSemanalController::class)
+        ->can('operar', Factura::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{semanal}', 'show')->whereNumber('semanal')->name('show');
+            Route::post('/{semanal}/facturas', 'facturar')->whereNumber('semanal')->name('facturar');
+        });
     Route::prefix('lotes-ganado')->controller(LoteGanadoController::class)->can('operar', Lote::class)->group(function () {
         Route::get('/', 'index')->name('lotes-ganado.index');
         Route::get('/nuevo', 'formulario')->can('administrar', Lote::class)->name('lotes-ganado.nuevo');
@@ -33,6 +41,7 @@ Route::middleware(['auth', AccesoVigente::class])->group(function () {
         Route::put('/{grupo}', 'update')->whereNumber('grupo')->can('administrar', Lote::class)->name('lotes-ganado.update');
     });
     Route::prefix('facturacion')->controller(FacturacionController::class)->can('operar', Factura::class)->group(function () {
+        Route::get('/ganado', 'ganado')->name('facturacion.ganado');
         Route::get('/', 'index')->name('facturacion.index');
         Route::get('/facturas/nueva', 'formulario')->name('facturacion.nueva');
         Route::get('/facturas/{factura}', 'show')->whereNumber('factura')->name('facturacion.show');

@@ -30,6 +30,7 @@ class FacturacionTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['bovicontrol.facturacion.leche_directa' => true]);
         $this->assertSame('bovicontrol_testing', DB::selectOne('SELECT DATABASE() AS destino')->destino);
         DB::beginTransaction();
         $this->beforeApplicationDestroyed(fn () => DB::rollBack());
@@ -78,6 +79,103 @@ class FacturacionTest extends TestCase
         }
 
         return $actor;
+    }
+
+    public function test_entrega_semanal_excluye_el_sabado_de_cierre_y_se_factura_y_cobra_en_su_fecha(): void
+    {
+        config(['bovicontrol.facturacion.leche_directa' => false]);
+        $sabado = now('America/Tegucigalpa')->setDate(2026, 12, 19)->setTime(9, 0);
+        $this->travelTo($sabado);
+        $this->ingresar('administrador');
+        $lote = DB::table('entregas_leche')->where('id', $this->entrega)->value('lote_id');
+        DB::table('entregas_leche')->where('id', $this->entrega)->update(['fecha' => '2026-12-12']);
+        $this->ordenoSemanal($lote, '2026-12-11', '100');
+        $this->ordenoSemanal($lote, '2026-12-18', '10');
+        $this->ordenoSemanal($lote, '2026-12-19', '100');
+        $ruta = self::API.'/leche/entregas-semanales';
+        $datos = ['fecha_cierre' => '2026-12-19'];
+        $this->postJson($ruta, $datos + ['litros_entregados' => '35.000001'])->assertConflict();
+        $this->assertDatabaseCount('entregas_semanales_leche', 0);
+        $entrega = $this->postJson($ruta, $datos + ['litros_entregados' => '30'])
+            ->assertCreated()->assertJsonPath('data.desde', '2026-12-12')->assertJsonPath('data.hasta', '2026-12-18')
+            ->assertJsonPath('data.ordenos.0.fecha', '2026-12-12')->assertJsonPath('data.ordenos.1.fecha', '2026-12-18')
+            ->assertJsonPath('data.ordenos.1.litros', '5.000000');
+        $url = $entrega->headers->get('Location');
+        $this->getJson($url)->assertOk();
+        $this->getJson($ruta)->assertJsonPath('meta.total', 1);
+        $this->postJson($ruta, $datos + ['litros_entregados' => '1'])->assertConflict();
+        $this->postJson("/api/v1/entregas-leche/$this->entrega/anular", ['motivo' => 'Prueba'])->assertConflict();
+        $facturar = $this->catalogosSemanales();
+
+        $this->postJson(self::API.'/ganado/facturas', [
+            'detalles' => [['producto_id' => $facturar['producto_id'], 'entrega_leche_id' => $this->entrega, 'cantidad' => '1']],
+        ] + $facturar)->assertConflict();
+        $factura = $this->postJson("$url/facturas", $facturar)->assertCreated();
+        $id = $factura->json('data.id');
+        $factura->assertJsonPath('data.entrega_semanal_leche_id', $entrega->json('data.id'));
+        $this->postJson("$url/facturas", $facturar)->assertConflict();
+        $this->getJson(self::API.'/ganado/facturas')->assertJsonPath('meta.total', 0);
+
+        $emitir = ['clave_emision' => (string) Str::uuid()];
+        $this->travelTo($sabado->copy()->addDay());
+        $this->ingresar('administrador');
+        $this->postJson(self::API."/facturas/$id/emitir", $emitir)->assertConflict();
+        $this->travelTo($sabado);
+        $this->ingresar('administrador');
+        $this->postJson(self::API."/facturas/$id/emitir", $emitir)->assertOk()->assertJsonPath('data.total', '540.00');
+        $this->assertSame('30.000000', (string) DB::table('detalles_facturas')->where('factura_id', $id)->where('aplicado', 1)->sum('cantidad'));
+        $metodo = $this->postJson(self::API.'/metodos-pago', ['codigo' => 'SEM-CASH', 'nombre' => 'Efectivo'])->assertCreated()->json('data.id');
+        $cobro = ['metodo_pago_id' => $metodo, 'monto' => '540', 'clave_operacion' => (string) Str::uuid()];
+        $this->travelTo($sabado->copy()->addDay());
+        $this->ingresar('administrador');
+        $this->postJson(self::API."/facturas/$id/pagos", $cobro)->assertConflict();
+        $this->travelTo($sabado);
+        $this->ingresar('administrador');
+        $this->postJson(self::API."/facturas/$id/pagos", $cobro)->assertCreated();
+        $this->postJson(self::API."/facturas/$id/pagos", $cobro)->assertCreated();
+        $this->assertDatabaseCount('pagos_facturas', 1);
+    }
+
+    public function test_blade_separa_entrega_semanal_y_venta_de_ganado(): void
+    {
+        config(['bovicontrol.facturacion.leche_directa' => false]);
+        $this->ingresar('facturador', false);
+        $this->travelTo(now('America/Tegucigalpa')->setDate(2026, 12, 19)->setTime(9, 0));
+        $this->get('/facturacion')->assertOk()->assertSee('Venta de leche')->assertSee('Venta de ganado');
+        $this->get('/facturacion/ganado')->assertOk()->assertSee('Nueva venta de ganado');
+        $this->get('/facturacion/leche')->assertOk()->assertSee('Registrar entrega semanal');
+        $this->post('/facturacion/leche', ['fecha_cierre' => '2026-12-19', 'litros_entregados' => '10'])
+            ->assertSessionHasNoErrors();
+        $id = DB::table('entregas_semanales_leche')->value('id');
+        $url = "/facturacion/leche/$id";
+        $this->get($url)->assertOk()->assertSee('10.000000 L entregados')->assertSee('Crear borrador de leche');
+        $this->post("$url/facturas", $this->catalogosSemanales())->assertSessionHasNoErrors();
+        $factura = DB::table('facturas')->where('entrega_semanal_leche_id', $id)->sole();
+        $this->get("/facturacion/facturas/$factura->id")->assertOk()->assertSee('Entrega semanal del 2026-12-19');
+        $this->get("/facturacion/facturas/$factura->id/editar")->assertConflict();
+    }
+
+    private function ordenoSemanal(int $lote, string $fecha, string $litros): void
+    {
+        $id = DB::table('entregas_leche')->insertGetId([
+            'lote_id' => $lote, 'fecha' => $fecha, 'turno' => 'AM', 'estado' => 'CONFIRMADA',
+            'clave_confirmacion' => (string) Str::uuid(),
+        ]);
+        DB::table('detalles_entregas_leche')->insert([
+            'entrega_leche_id' => $id, 'animal_id' => $this->vaca, 'litros_producidos' => $litros,
+        ]);
+    }
+
+    private function catalogosSemanales(): array
+    {
+        return [
+            'cliente_id' => DB::table('clientes')->insertGetId(['nombre' => 'Comprador semanal']),
+            'serie_facturacion_id' => DB::table('series_facturacion')->insertGetId(['prefijo' => 'SEM']),
+            'producto_id' => DB::table('productos')->insertGetId([
+                'codigo' => 'LECHE-SEM', 'nombre' => 'Leche de la semana', 'tipo' => 'LECHE',
+                'unidad_medida_id' => $this->l, 'precio' => '18.0000',
+            ]),
+        ];
     }
 
     public function test_permisos_de_facturacion_en_blade_y_api(): void

@@ -7200,7 +7200,1031 @@
       ]
     },
     {
-      "name": "13 · Cierre de sesión",
+      "name": "13 · Leche semanal",
+      "item": [
+        {
+          "name": "Preparar razas para semana",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/catalogos/razas",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Semana {{usuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('raza_sem', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preparar categorias_animales para semana",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/catalogos/categorias_animales",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Semana {{usuario}}\",\n  \"sexo_aplicable\": \"AMBOS\",\n  \"edad_minima_meses\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('cat_sem', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preparar propositos_productivos para semana",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/catalogos/propositos_productivos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Semana {{usuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('prop_sem', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar vaca de semana",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/animales",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"arete\": \"SEM-{{usuario}}\",\n  \"sexo\": \"H\",\n  \"raza_id\": \"{{raza_sem}}\",\n  \"categoria_animal_id\": \"{{cat_sem}}\",\n  \"proposito_productivo_id\": \"{{prop_sem}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('vaca_sem', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear lote de ordeño semanal",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/lotes-ganado",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Semana {{usuario}}\",\n  \"estado\": true,\n  \"animales\": [\n    \"{{vaca_sem}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('lote_sem', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar ordeño del 12",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/entregas-leche",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lote_ganado_id\": \"{{lote_sem}}\",\n  \"fecha\": \"2026-12-12\",\n  \"turno\": \"AM\",\n  \"detalles\": [\n    {\n      \"animal_id\": \"{{vaca_sem}}\",\n      \"litros_producidos\": \"12.5\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('ordeno_sem_12', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmar ordeño del 12",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/entregas-leche/{{ordeno_sem_12}}/confirmar",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave_confirmacion\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar ordeño del 18",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/entregas-leche",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lote_ganado_id\": \"{{lote_sem}}\",\n  \"fecha\": \"2026-12-18\",\n  \"turno\": \"AM\",\n  \"detalles\": [\n    {\n      \"animal_id\": \"{{vaca_sem}}\",\n      \"litros_producidos\": \"7.5\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('ordeno_sem_18', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmar ordeño del 18",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/entregas-leche/{{ordeno_sem_18}}/confirmar",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave_confirmacion\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar ordeño del 19",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/entregas-leche",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lote_ganado_id\": \"{{lote_sem}}\",\n  \"fecha\": \"2026-12-19\",\n  \"turno\": \"AM\",\n  \"detalles\": [\n    {\n      \"animal_id\": \"{{vaca_sem}}\",\n      \"litros_producidos\": \"100\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('ordeno_sem_19', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmar ordeño del 19",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/entregas-leche/{{ordeno_sem_19}}/confirmar",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave_confirmacion\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar consulta de semana inexistente",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/facturacion/leche/entregas-semanales/0",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validar litros entregados",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/leche/entregas-semanales",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha_cierre\": \"2026-12-19\",\n  \"litros_entregados\": \"0\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar entrega que usa leche del sábado de cierre",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/leche/entregas-semanales",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha_cierre\": \"2026-12-19\",\n  \"litros_entregados\": \"21\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar entrega del sábado al viernes",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/leche/entregas-semanales",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha_cierre\": \"2026-12-19\",\n  \"litros_entregados\": \"18\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('entrega_sem', pm.response.json().data.id);",
+                  "pm.test('data.desde', () => pm.expect(pm.response.json().data.desde).to.eql(\"2026-12-12\"));",
+                  "pm.test('data.hasta', () => pm.expect(pm.response.json().data.hasta).to.eql(\"2026-12-18\"));",
+                  "pm.test('data.ordenos[1].fecha', () => pm.expect(pm.response.json().data.ordenos[1].fecha).to.eql(\"2026-12-18\"));",
+                  "pm.test('data.ordenos[1].litros', () => pm.expect(pm.response.json().data.ordenos[1].litros).to.eql(\"5.500000\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar entrega semanal",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/facturacion/leche/entregas-semanales/{{entrega_sem}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('data.litros_entregados', () => pm.expect(pm.response.json().data.litros_entregados).to.eql(\"18.000000\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar entregas semanales",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/facturacion/leche/entregas-semanales",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('meta.total', () => pm.expect(pm.response.json().meta.total).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Obtener unidad de litro",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bodega/unidades",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.variables.set('litro_sem', pm.response.json().data.find(unidad => unidad.codigo === 'L').id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar producto para la entrega",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/productos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"SEM-{{usuario}}\",\n  \"nombre\": \"Leche semanal\",\n  \"tipo\": \"LECHE\",\n  \"unidad_medida_id\": \"{{litro_sem}}\",\n  \"precio\": \"20\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('producto_sem', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar comprador semanal",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/clientes",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Comprador {{usuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('cliente_sem', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar serie para la entrega",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/series",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prefijo\": \"SEM-{{usuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('serie_sem', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar leche en el circuito de ganado",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/ganado/facturas",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cliente_id\": \"{{cliente_sem}}\",\n  \"serie_facturacion_id\": \"{{serie_sem}}\",\n  \"detalles\": [\n    {\n      \"producto_id\": \"{{producto_sem}}\",\n      \"entrega_leche_id\": \"{{ordeno_sem_12}}\",\n      \"cantidad\": \"1\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear factura de la entrega semanal",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/leche/entregas-semanales/{{entrega_sem}}/facturas",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"producto_id\": \"{{producto_sem}}\",\n  \"cliente_id\": \"{{cliente_sem}}\",\n  \"serie_facturacion_id\": \"{{serie_sem}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('factura_sem', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar otra factura vigente de la semana",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/leche/entregas-semanales/{{entrega_sem}}/facturas",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"producto_id\": \"{{producto_sem}}\",\n  \"cliente_id\": \"{{cliente_sem}}\",\n  \"serie_facturacion_id\": \"{{serie_sem}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar separación del listado de ganado",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/facturacion/ganado/facturas",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('meta.total', () => pm.expect(pm.response.json().meta.total).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Emitir la factura semanal",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/facturas/{{factura_sem}}/emitir",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave_emision\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('data.total', () => pm.expect(pm.response.json().data.total).to.eql(\"360.00\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar método de cobro semanal",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/metodos-pago",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"SEM\",\n  \"nombre\": \"Efectivo semanal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('metodo_sem', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cobrar entrega semanal",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/facturas/{{factura_sem}}/pagos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metodo_pago_id\": \"{{metodo_sem}}\",\n  \"monto\": \"360.00\",\n  \"clave_operacion\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar factura semanal pagada",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/facturacion/facturas/{{factura_sem}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('data.saldo_pendiente', () => pm.expect(pm.response.json().data.saldo_pendiente).to.eql(\"0.00\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "14 · Cierre de sesión",
       "item": [
         {
           "name": "Cerrar sesión administrativa",

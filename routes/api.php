@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\BitacoraController;
 use App\Http\Controllers\Api\V1\BodegaController;
 use App\Http\Controllers\Api\V1\CatalogoHatoController;
 use App\Http\Controllers\Api\V1\FacturacionController;
+use App\Http\Controllers\Api\V1\LecheSemanalController;
 use App\Http\Controllers\Api\V1\LoteController;
 use App\Http\Controllers\Api\V1\LoteGanadoController;
 use App\Http\Controllers\Api\V1\ProduccionLecheController;
@@ -21,6 +22,13 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('/', fn () => response()->json(['data' => ['version' => 'v1']]))->name('version');
+    Route::prefix('facturacion/leche/entregas-semanales')->name('facturacion.leche.')->middleware('api.privada')
+        ->controller(LecheSemanalController::class)->can('operar', Factura::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{semanal}', 'show')->whereNumber('semanal')->name('show');
+            Route::post('/{semanal}/facturas', 'facturar')->whereNumber('semanal')->name('facturar');
+        });
     Route::prefix('lotes-ganado')->middleware('api.privada')->controller(LoteGanadoController::class)->can('operar', Lote::class)->group(function () {
         Route::get('/', 'index')->name('lotes-ganado.index');
         Route::get('/{grupo}', 'show')->whereNumber('grupo')->name('lotes-ganado.show');
@@ -31,6 +39,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::post('/login', [AutenticacionController::class, 'login'])->middleware('throttle:api-login')->name('login');
 
     Route::prefix('facturacion')->name('facturacion.')->middleware('api.privada')->can('operar', Factura::class)->controller(FacturacionController::class)->group(function () {
+        Route::get('/ganado/facturas', 'ganado')->name('ganado.index');
+        Route::post('/ganado/facturas', 'store')->name('ganado.store');
         Route::get('/facturas', 'index')->name('facturas.index');
         Route::post('/facturas', 'store')->name('facturas.store');
         Route::get('/facturas/{factura}', 'show')->whereNumber('factura')->name('facturas.show');

@@ -1,10 +1,12 @@
 # Plan de implementación
 
-## Tarea vigente · entrega semanal y facturación de leche
+## Estado · entrega semanal y facturación de leche implementadas
 
-El primer ajuste separa los lotes de ganado de los potreros y corrales. El formulario de ordeño usa los lotes de ganado para cargar las vacas y deja los litros para captura manual. Revisar y registrar este avance antes de cambiar la facturación.
+Módulos separados en Blade y API. El ordeño registra producción diaria. En **Facturación → Venta de leche** se registra la cantidad entregada del sábado al viernes, se selecciona esa entrega para crear la factura y se registra el cobro el sábado de cierre. **Venta de ganado** tiene listado y alta propios. Los comprobantes históricos se conservan y el listado general sigue permitiendo consultarlos.
 
-El siguiente avance separará los circuitos de venta de leche y ganado en Blade y API. Registrar una entrega real por período y seleccionar esa entrega desde el circuito de leche para facturar y cobrar. La regla solicitada se interpreta como período local de sábado a viernes inclusive, entrega y cobro el sábado de cierre. La leche del propio sábado entra al período siguiente y se cobra el próximo sábado. Ejemplo: sábado 12 a viernes 18 de diciembre de 2026 se cobra el sábado 19. La leche del sábado 19 corresponde al cierre del sábado 26. Verificar esa interpretación contra el flujo de AgroGestor si está disponible. Diferenciar litros producidos, entregados y facturados. Impedir la duplicación de cobros o facturas aplicadas y preservar folios e historial existentes. Cubrir límites de semana, día de cobro, conciliación y separación de ventas en ambos canales.
+Ejemplo de corte. La leche del sábado 12 al viernes 18 de diciembre de 2026 se factura y cobra el sábado 19. La leche ordeñada el sábado 19 queda para el sábado 26. Se exige el sábado de cierre en hora de Tegucigalpa. Cualquier política de cobros atrasados o de corrección de una entrega semanal registrada queda para una decisión posterior.
+
+Siguiente paso tras revisión y commit. Aplicar la migración 10 al entorno local elegido tras confirmar el esquema de destino y comprobar la carga de la demo. Revisar si hace falta ampliar las evidencias académicas.
 
 ## Estado anterior · módulos implementados y conciliación V13 completada
 

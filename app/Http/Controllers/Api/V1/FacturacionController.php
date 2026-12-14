@@ -44,6 +44,11 @@ class FacturacionController extends Controller
         return $this->recursoFactura($factura);
     }
 
+    public function ganado(ListarFacturasRequest $request): AnonymousResourceCollection
+    {
+        return FacturaResource::collection($this->facturacion->listarFacturas(['canal' => 'ganado'] + $request->validated()));
+    }
+
     public function store(FacturaBorradorRequest $request): JsonResponse
     {
         $factura = $this->facturacion->guardarBorrador($request->user(), $request->validated());
