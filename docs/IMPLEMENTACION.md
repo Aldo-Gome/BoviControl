@@ -1,8 +1,8 @@
 # Plan de implementación
 
-## Tarea vigente · conciliación final y evidencias (V13 y §2.12)
+## Estado · módulos implementados y conciliación V13 completada
 
-Tras el cierre y commit de la etapa 16c (cobros, reversos y anulación de facturas), ejecutar la conciliación final sin descuadres (inventario, leche, animales vendidos, cabecera de facturas y pagos netos), revisar planes de ejecución (`EXPLAIN`) y completar las evidencias de V13 y del apartado 2.12 del Word.
+Todos los módulos funcionales (hato, potreros y lotes, bodega e insumos, alimentación y sanidad, producción lechera y facturación) cuentan con Blade SSR, API REST Sanctum, pruebas automatizadas y colección Postman validada con Newman. La conciliación final V13 y los planes `EXPLAIN` quedaron registrados en [CONCILIACION_V13.md](CONCILIACION_V13.md).
 
 Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas de aceptación y resultado esperado. Al terminar un avance, registrar resultados y pendientes y proponer un commit independiente para que el usuario lo realice. La revisión documental y las entregas parciales no equivalen al cierre del módulo.
 
@@ -25,18 +25,19 @@ Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas
 | 16a | Facturación, catálogos y borradores | Clientes, productos, series, métodos y borradores HNL verificados en Blade, API y Postman. Falta emisión (16b) y cobros/anulación (16c). |
 | 16b | Emisión de facturas | Correlativo, congelamiento, aplicación de leche (V09), venta de ganado (V10) e idempotencia/rollback (V11) verificados. Falta cobros y anulación (16c). |
 | 16c | Cobros, reversos y anulación | Pagos parciales/totales, reversos (V12), anulación de borrador/emitida con retorno y reventa (V10) verificados en Blade, API y Postman. |
+| 17 | Conciliación final y V13 | Cero descuadres en los 5 dominios, 5 planes `EXPLAIN` con índices, 97 pruebas PHPUnit y 5 grupos Newman aprobados. |
 
 ## Criterios de cierre por módulo
 
 Aplicar según corresponda. Documentar las excepciones y obtener aprobación explícita antes de iniciar otro módulo con la API anterior pendiente.
 
-- [ ] Modelos Eloquent y relaciones, servicios compartidos, validaciones, autorización y transacciones.
-- [ ] Controladores web con vistas Blade y controladores API separados con API Resources.
-- [ ] CRUD permitido por el dominio, búsqueda, filtros y paginación en servidor para ambos canales.
-- [ ] Auditoría con origen y campos controlados por el servidor. Secretos excluidos.
-- [ ] Pruebas automatizadas web y API, incluidos permisos, fallos y casos del Word correspondientes.
-- [ ] Solicitudes y ejemplos verificados en `BoviControl API - ISC305` y documentación técnica actualizada.
-- [ ] Resultados revisados y commit independiente por avance funcional realizado por el usuario.
+- [x] Modelos Eloquent y relaciones, servicios compartidos, validaciones, autorización y transacciones.
+- [x] Controladores web con vistas Blade y controladores API separados con API Resources.
+- [x] CRUD permitido por el dominio, búsqueda, filtros y paginación en servidor para ambos canales.
+- [x] Auditoría con origen y campos controlados por el servidor. Secretos excluidos.
+- [x] Pruebas automatizadas web y API, incluidos permisos, fallos y casos del Word correspondientes.
+- [x] Solicitudes y ejemplos verificados en `BoviControl API - ISC305` y documentación técnica actualizada.
+- [x] Resultados revisados y commit independiente por avance funcional realizado por el usuario.
 
 ## Completada · instalación basal
 

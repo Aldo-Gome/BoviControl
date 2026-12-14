@@ -16,7 +16,14 @@ Se validaron la instalación basal (`8b61485`), el acceso web con auditoría (`0
 
 Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores separados y una sola implementación de las reglas de negocio. La web conserva sesiones y CSRF. La API usará Bearer bajo `/api/v1/`. Eloquent, Form Requests, Policies, consultas y servicios serán comunes. Blade y los API Resources determinarán la presentación.
 
-**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. Los reversos de bodega quedaron en `55d0183`. El primer avance de alimentación y sanidad quedó en `3c8f288` y su anulación en `c2409dd`. El primer avance de producción lechera quedó en `a55020f` y su anulación en `2351055`. Los avances 16a y 16b de facturación quedaron en `3f7a94a` y `e3c0540`. Cobros, reversos y anulación de facturas (16c) quedan listos para revisión. Sigue la conciliación final y evidencias de V13 (§2.12).
+**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. Los reversos de bodega quedaron en `55d0183`. El primer avance de alimentación y sanidad quedó en `3c8f288` y su anulación en `c2409dd`. El primer avance de producción lechera quedó en `a55020f` y su anulación en `2351055`. Facturación quedó en `3f7a94a`, `e3c0540` y `519e57f`. La conciliación final y evidencias (V13 y §2.12) quedan listas para revisión.
+
+### Conciliación final y cierre (V13 y §2.12)
+
+- [ConciliacionFinalTest](../tests/Feature/ConciliacionFinalTest.php) ejecutó un flujo integral (hato, lotes, bodega, alimentación, producción lechera y facturación con cobros, reversos, anulación, retorno físico y reventa) comprobando cero descuadres en inventario, leche, animales vendidos, cabecera de facturas y pagos netos.
+- Se verificaron los cinco planes `EXPLAIN` de V13 en MySQL 9.6.0 (`movimientos_inventario`, `pagos_facturas`, `historial_lotes`, `auditorias` y `detalles_facturas`), confirmando uso de índices compuestos. Consultas y resultados documentados en [CONCILIACION_V13.md](CONCILIACION_V13.md).
+- PHPUnit pasó **97 pruebas y 1604 aserciones**. Newman pasó los cinco grupos en secuencia con rollback confirmado: regresión (**72/204**), bodega (**33/92**), bitácoras (**42/111**), leche (**29/72**) y facturación (**39/94**), cubriendo las **85 rutas API** registradas.
+- Siguen documentadas como tareas opcionales del usuario las capturas visuales en Postman Desktop y el cotejo contra las guías académicas originales si el usuario las aporta.
 
 ### Facturación · cobros, reversos y anulación (16c)
 
