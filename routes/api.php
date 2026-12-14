@@ -2,10 +2,12 @@
 
 use App\Http\Controllers\Api\V1\AnimalController;
 use App\Http\Controllers\Api\V1\AutenticacionController;
+use App\Http\Controllers\Api\V1\BodegaController;
 use App\Http\Controllers\Api\V1\CatalogoHatoController;
 use App\Http\Controllers\Api\V1\LoteController;
 use App\Http\Controllers\Api\V1\UsuarioController;
 use App\Models\Animal;
+use App\Models\Insumo;
 use App\Models\Lote;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
@@ -13,6 +15,25 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('/', fn () => response()->json(['data' => ['version' => 'v1']]))->name('version');
     Route::post('/login', [AutenticacionController::class, 'login'])->middleware('throttle:api-login')->name('login');
+
+    Route::prefix('bodega')->middleware('api.privada')->can('consultar', Insumo::class)->controller(BodegaController::class)->group(function () {
+        Route::get('/insumos', 'index')->name('insumos.index');
+        Route::get('/insumos/{insumo}', 'show')->whereNumber('insumo')->withTrashed()->name('insumos.show');
+        Route::get('/insumos/{insumo}/movimientos', 'libro')->whereNumber('insumo')->withTrashed()->name('insumos.libro');
+        Route::get('/insumos/{insumo}/movimientos/{movimiento}', 'movimiento')->whereNumber(['insumo', 'movimiento'])
+            ->withTrashed()->name('insumos.movimiento');
+        Route::get('/categorias', 'categorias')->name('bodega.categorias');
+        Route::get('/categorias/{categoria}', 'categoria')->whereNumber('categoria')->name('bodega.categoria');
+        Route::get('/unidades', 'unidades')->name('bodega.unidades');
+        Route::can('administrar', Insumo::class)->group(function () {
+            Route::post('/insumos', 'store')->name('insumos.store');
+            Route::patch('/insumos/{insumo}', 'update')->whereNumber('insumo')->name('insumos.update');
+            Route::delete('/insumos/{insumo}', 'destroy')->whereNumber('insumo')->name('insumos.destroy');
+            Route::post('/insumos/{insumo}/movimientos', 'registrar')->whereNumber('insumo')->name('insumos.registrar');
+            Route::post('/categorias', 'crearCategoria')->name('bodega.crearCategoria');
+            Route::patch('/categorias/{categoria}', 'editarCategoria')->whereNumber('categoria')->name('bodega.editarCategoria');
+        });
+    });
 
     Route::middleware('api.privada')->can('operar', Lote::class)->controller(LoteController::class)->group(function () {
         Route::get('/lotes', 'index')->name('lotes.index');

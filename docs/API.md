@@ -1,6 +1,6 @@
 # Infraestructura REST y Sanctum
 
-Estado del 13 de diciembre de 2026. Implementación verificada hasta la etapa 12. Las dos carreras de V04 se comprobaron en MySQL aislado. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
+Estado del 13 de diciembre de 2026. Implementación verificada hasta el primer avance de bodega. Las dos carreras de V04 se comprobaron en MySQL aislado. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
 
 ## 4–5 · Infraestructura implementada
 
@@ -127,7 +127,7 @@ Además de 401, 403 y 429, se espera 404 para recursos ausentes, tipos desconoci
 
 ## 11 · Colección de Postman validada con Newman
 
-La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 29 rutas publicadas, nueve carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
+La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 42 rutas publicadas, diez carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
 
 El flujo captura el Bearer en memoria, usa una segunda cuenta para revocaciones y comprueba que el token cerrado deja de funcionar. Incluye 200, 201, 204, 401, 403, 404, 409, 422 y 429. Los siete intentos de login se ejecutan en orden dentro de la misma ventana. El límite de 60 solicitudes protegidas se verifica en PHPUnit. Agregar a cada módulo sus casos antes del cierre. Ver [resultados y límites de la validación](PROYECTO.md).
 
@@ -147,3 +147,25 @@ Las rutas de esta tabla usan `/api/v1` y un token Bearer vigente. Administrador 
 | GET `/animales/{animal}/ubicaciones/{intervalo}` | 200 si el intervalo pertenece al animal. |
 
 Los movimientos usan la hora UTC del servidor y rechazan con 409 un origen desactualizado, un animal no activo, un destino inactivo o sin cupo y una fecha incompatible con el historial. Una validación de datos devuelve 422. La baja administrativa del animal usa el endpoint de hato y cierra el intervalo actual. Un movimiento fallido conserva el historial previo.
+
+## 13a · Bodega e insumos
+
+Base `/api/v1/bodega`. Administrador y operador pueden consultar. Las escrituras requieren administrador.
+
+| Método y ruta | Contrato |
+| --- | --- |
+| GET `/unidades` | 200 con las unidades sembradas, dimensión y factor base. |
+| GET `/categorias`, GET `/categorias/{id}` | 200 con lista paginada o detalle. |
+| POST `/categorias` | 201 con Location. Requiere `nombre` único. |
+| PATCH `/categorias/{id}` | 200. Acepta `nombre` y `estado`. Una categoría inactiva conserva sus referencias. |
+| GET `/insumos` | 200 con paginación. Filtros `buscar`, `categoria_insumo_id`, `estado` y `bajo_minimo`. Los dos últimos usan 0 o 1. |
+| POST `/insumos` | 201 con Location. Requiere `codigo` único, `nombre`, `categoria_insumo_id` y `unidad_medida_id`. Admite `stock_minimo` y `costo_unitario`. El saldo inicial es cero. |
+| GET `/insumos/{id}` | 200 con ficha, existencias y campo `baja`. |
+| PATCH `/insumos/{id}` | 200 con cambios parciales de ficha y estado. `stock_actual` se calcula mediante movimientos. |
+| DELETE `/insumos/{id}` | 204 con baja lógica si el stock es cero. Conserva la ficha y el libro. |
+| GET `/insumos/{id}/movimientos`, GET `/insumos/{id}/movimientos/{movimiento}` | 200 con libro paginado o asiento del insumo. Las fechas se expresan en UTC y la cantidad y el costo usan la unidad de stock. |
+| POST `/insumos/{id}/movimientos` | 201 con Location. Recibe `origen`, `cantidad`, `unidad_medida_id` de entrada y `clave_operacion` UUID. Para `AJUSTE` exige `sentido` (`ENTRADA` o `SALIDA`) y `observacion` con el motivo. Para `APERTURA` y `COMPRA` el servidor establece `ENTRADA`. |
+
+Enviar magnitudes decimales como cadenas con punto decimal. Una apertura se admite como primer asiento. La unidad de stock puede cambiar hasta el primer asiento. El costo vigente de la ficha se copia al movimiento al registrarlo. Las claves repetidas reciben 409 y no duplican asientos. También se devuelve 409 cuando el saldo sería negativo, el insumo está inactivo o se intenta desactivarlo con existencias. La dimensión incompatible, el conteo fraccionario, el ajuste sin motivo y la conversión que pierde precisión devuelven 422.
+
+El flujo de Postman de bodega se ejecuta con `node postman/validar.cjs --bodega`. La guía incluye las rutas y cómo ejecutar en un entorno transaccional. [Instrucciones de Postman](../postman/README.md).

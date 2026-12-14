@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Controllers\BodegaController;
 use App\Http\Controllers\HatoController;
 use App\Http\Controllers\LoteController;
 use App\Http\Controllers\SesionController;
 use App\Http\Controllers\UsuarioController;
 use App\Http\Middleware\AccesoVigente;
 use App\Models\Animal;
+use App\Models\Insumo;
 use App\Models\Lote;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
@@ -16,6 +18,22 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', AccesoVigente::class])->group(function () {
+    Route::prefix('bodega')->controller(BodegaController::class)->can('consultar', Insumo::class)->group(function () {
+        Route::get('/', 'index')->name('insumos.index');
+        Route::get('/catalogos', 'catalogos')->name('bodega.catalogos');
+        Route::get('/insumos/{insumo}', 'show')->whereNumber('insumo')->withTrashed()->name('insumos.show');
+        Route::can('administrar', Insumo::class)->group(function () {
+            Route::get('/insumos/nuevo', 'formulario')->name('insumos.nuevo');
+            Route::get('/insumos/{insumo}/editar', 'formulario')->whereNumber('insumo')->name('insumos.editar');
+            Route::post('/insumos', 'store')->name('insumos.store');
+            Route::patch('/insumos/{insumo}', 'update')->whereNumber('insumo')->name('insumos.update');
+            Route::delete('/insumos/{insumo}', 'destroy')->whereNumber('insumo')->name('insumos.destroy');
+            Route::post('/insumos/{insumo}/movimientos', 'registrar')->whereNumber('insumo')->name('insumos.registrar');
+            Route::post('/categorias', 'crearCategoria')->name('bodega.crearCategoria');
+            Route::patch('/categorias/{categoria}', 'editarCategoria')->whereNumber('categoria')->name('bodega.editarCategoria');
+        });
+    });
+
     Route::controller(LoteController::class)->can('operar', Lote::class)->group(function () {
         Route::get('/lotes', 'index')->name('lotes.index');
         Route::get('/lotes/{lote}', 'show')->whereNumber('lote')->name('lotes.show');

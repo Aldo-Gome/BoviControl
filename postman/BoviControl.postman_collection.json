@@ -2,7 +2,7 @@
   "info": {
     "name": "BoviControl API - ISC305",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Ejecución secuencial de pruebas en MySQL aislado. Consultar postman/README.md. Ejecutar una iteración completa en menos de un minuto para comprobar el séptimo login. Los ejemplos son ficticios."
+    "description": "Ejecutar los grupos de regresión y bodega por separado. La guía postman/README.md explica el aislamiento, los límites y la reversión."
   },
   "auth": {
     "type": "bearer",
@@ -2817,7 +2817,617 @@
       ]
     },
     {
-      "name": "09 · Cierre de sesión",
+      "name": "09 · Bodega e insumos",
+      "item": [
+        {
+          "name": "Consultar unidades base",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bodega/unidades",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const unidades = pm.response.json().data;",
+                  "pm.test('Unidades sembradas', () => pm.expect(unidades.map(u => u.codigo)).to.have.members(['KG','G','L','ML','UND']));",
+                  "for (const unidad of unidades) pm.variables.set('unidad_' + unidad.codigo, unidad.id);",
+                  "pm.variables.set('apertura_uuid', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear categoría de insumo",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bodega/categorias",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Alimentos {{usuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('categoria_insumo', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Renombrar categoría",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/bodega/categorias/{{categoria_insumo}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Concentrados {{usuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar categoría",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bodega/categorias/{{categoria_insumo}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Categoría activa', () => pm.expect(pm.response.json().data.estado).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar categorías",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bodega/categorias",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Categoría registrada', () => pm.expect(pm.response.json().meta.total).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar insumo sin stock inicial",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bodega/insumos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"INS-{{usuario}}\",\n  \"nombre\": \"Concentrado\",\n  \"categoria_insumo_id\": \"{{categoria_insumo}}\",\n  \"unidad_medida_id\": \"{{unidad_KG}}\",\n  \"stock_minimo\": \"1\",\n  \"costo_unitario\": \"18.2500\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Saldo inicial', () => pm.expect(pm.response.json().data.stock_actual).to.eql(\"0.000000\"));",
+                  "pm.variables.set('insumo', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar stock bajo mínimo",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bodega/insumos?buscar=Concentrado&bajo_minimo=1",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Insumo bajo mínimo', () => pm.expect(pm.response.json().meta.total).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Convertir apertura de gramos a kilogramos",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}/movimientos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": \"APERTURA\",\n  \"cantidad\": \"500\",\n  \"unidad_medida_id\": \"{{unidad_G}}\",\n  \"clave_operacion\": \"{{apertura_uuid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Conversión exacta', () => pm.expect(pm.response.json().data.cantidad).to.eql(\"0.500000\"));",
+                  "pm.variables.set('movimiento_bodega', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar asiento de apertura",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}/movimientos/{{movimiento_bodega}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Costo de referencia', () => pm.expect(pm.response.json().data.costo_unitario).to.eql(\"18.2500\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar un asiento inexistente",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}/movimientos/0",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar litros como masa",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}/movimientos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": \"COMPRA\",\n  \"cantidad\": \"500\",\n  \"unidad_medida_id\": \"{{unidad_L}}\",\n  \"clave_operacion\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Dimensión incompatible', () => pm.expect(pm.response.json().errors).to.have.property('unidad_medida_id'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cambiar costo de referencia",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"costo_unitario\": \"22.0000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.variables.set('compra_uuid', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar compra",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}/movimientos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": \"COMPRA\",\n  \"cantidad\": \"500\",\n  \"unidad_medida_id\": \"{{unidad_G}}\",\n  \"clave_operacion\": \"{{compra_uuid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Copia el costo vigente', () => pm.expect(pm.response.json().data.costo_unitario).to.eql(\"22.0000\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar repetición de compra",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}/movimientos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": \"COMPRA\",\n  \"cantidad\": \"500\",\n  \"unidad_medida_id\": \"{{unidad_G}}\",\n  \"clave_operacion\": \"{{compra_uuid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Clave repetida', () => pm.expect(pm.response.json().errors).to.have.property('clave_operacion'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar stock negativo",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}/movimientos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": \"AJUSTE\",\n  \"sentido\": \"SALIDA\",\n  \"cantidad\": \"1.000001\",\n  \"unidad_medida_id\": \"{{unidad_KG}}\",\n  \"clave_operacion\": \"{{$guid}}\",\n  \"observacion\": \"Conteo de comprobación\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Agotar existencias con ajuste",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}/movimientos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": \"AJUSTE\",\n  \"sentido\": \"SALIDA\",\n  \"cantidad\": \"1\",\n  \"unidad_medida_id\": \"{{unidad_KG}}\",\n  \"clave_operacion\": \"{{$guid}}\",\n  \"observacion\": \"Conteo de comprobación\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmar saldo en cero",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Saldo después de salida', () => pm.expect(pm.response.json().data.stock_actual).to.eql(\"0.000000\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dar de baja insumo agotado",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Conservar historial tras la baja",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/bodega/insumos/{{insumo}}/movimientos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Solo asientos exitosos', () => pm.expect(pm.response.json().meta.total).to.eql(3));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10 · Cierre de sesión",
       "item": [
         {
           "name": "Cerrar sesión administrativa",

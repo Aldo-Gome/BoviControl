@@ -1,8 +1,8 @@
 # Plan de implementación
 
-## Tarea vigente · siguiente avance de bodega e insumos
+## Tarea vigente · segundo avance de bodega
 
-Tras la revisión y el commit del usuario de la etapa 12, delimitar el primer avance de bodega e insumos con el Word y el diseño físico. Presentar cambios previstos, pruebas de existencias y trazabilidad, y alcance equivalente para Blade, API y Postman. Bodega aún no se ha iniciado.
+Tras la revisión y el commit del usuario, implementar reversos de apertura, compra y ajuste en Blade y API. Invertir el sentido y copiar insumo, cantidad y costo del asiento original. Exigir motivo, permitir un reverso por asiento y rechazar un saldo negativo. Conservar original y contrapartida, validar auditoría y conciliación, y ampliar Postman. Los reversos de consumos se harán desde sus bitácoras cuando se implemente alimentación y sanidad.
 
 Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas de aceptación y resultado esperado. Al terminar un avance, registrar resultados y pendientes y proponer un commit independiente para que el usuario lo realice. La revisión documental y las entregas parciales no equivalen al cierre del módulo.
 
@@ -16,6 +16,8 @@ Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas
 | 10 | CRUD de animales y catálogos en ambos canales | Validado en Blade y API con 53 pruebas de la suite. Incluye filtros, paginación, ciclos, baja, ubicación y reversión por fallo de auditoría. [Resultados](PROYECTO.md) |
 | 11 | Consolidar la colección inicial de Postman | Validada con Newman en importación limpia y con cliente independiente. 58 solicitudes, 169 aserciones y rollback confirmado. [Resultados](PROYECTO.md) |
 | 12 | Potreros y lotes | Verificado en Blade, API y Postman. Los dos escenarios concurrentes de V04 pasaron en una instancia temporal de MySQL. |
+| 13a | Bodega e insumos, primer avance | Catálogos, ficha, apertura, compras, ajustes y libro verificados en Blade y API. V05 aprobado |
+| 13b | Reversos de bodega | Pendiente. Cerrar bodega antes de comenzar alimentación y sanidad |
 
 ## Criterios de cierre por módulo
 

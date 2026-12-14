@@ -11,6 +11,9 @@
         @can('operar', App\Models\Lote::class)
             <a class="boton" href="{{ route('lotes.index') }}">Potreros y lotes</a>
         @endcan
+        @can('consultar', App\Models\Insumo::class)
+            <a class="boton" href="{{ route('insumos.index') }}">Bodega e insumos</a>
+        @endcan
         @can('administrar', App\Models\User::class)
             <a class="boton" href="{{ route('usuarios') }}">Usuarios y auditoría</a>
         @endcan
