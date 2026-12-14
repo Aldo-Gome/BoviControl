@@ -41,7 +41,7 @@
     <section>
         <h2>Productos ({{ $productos->count() }})</h2>
         @foreach($productos as $producto)
-            <p><strong>{{ $producto->codigo }}</strong> · {{ $producto->nombre }} · {{ $producto->tipo }} · {{ $producto->unidad->codigo }} · HNL {{ $producto->precio }}</p>
+            <p><strong>{{ $producto->codigo }}</strong> · {{ $producto->nombre }} · {{ $producto->tipo }} · {{ $producto->unidad->codigo }} · HNL {{ \Brick\Math\BigDecimal::of((string) $producto->precio)->toScale(2, \Brick\Math\RoundingMode::HalfUp) }}</p>
         @endforeach
         <h2>Series ({{ $series->count() }})</h2>
         @foreach($series as $serie)

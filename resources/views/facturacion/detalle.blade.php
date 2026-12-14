@@ -112,7 +112,7 @@
         <h2>Líneas</h2>
         @forelse($detalles as $detalle)
             <p><strong>{{ $detalle->producto_codigo }}</strong> · {{ $detalle->descripcion }}
-                · {{ $detalle->cantidad }} {{ $detalle->unidad_codigo }} × {{ $factura->moneda }} {{ $detalle->precio_unitario }}
+                · {{ \Brick\Math\BigDecimal::of((string) $detalle->cantidad)->toScale(2, \Brick\Math\RoundingMode::HalfUp) }} {{ $detalle->unidad_codigo }} × {{ $factura->moneda }} {{ \Brick\Math\BigDecimal::of((string) $detalle->precio_unitario)->toScale(2, \Brick\Math\RoundingMode::HalfUp) }}
                 · Desc. {{ $detalle->descuento }} · Imp. {{ $detalle->impuesto }}
                 · <strong>{{ $factura->moneda }} {{ $detalle->total }}</strong>
                 @if($detalle->animal_arete) · Arete {{ $detalle->animal_arete }} @endif

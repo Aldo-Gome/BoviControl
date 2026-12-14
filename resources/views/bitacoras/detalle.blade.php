@@ -40,7 +40,7 @@
         <h2>Detalles</h2>
         @forelse($detalles as $detalle)
             <p><strong>{{ $detalle->arete }}</strong>
-                @if($detalle->insumo_id) · {{ $detalle->insumo }} · {{ $detalle->cantidad_stock }} {{ $detalle->unidad }}
+                @if($detalle->insumo_id) · {{ $detalle->insumo }} · {{ \Brick\Math\BigDecimal::of((string) $detalle->cantidad_stock)->toScale(2, \Brick\Math\RoundingMode::HalfUp) }} {{ $detalle->unidad }}
                 @else · Sin consumo de insumo @endif
                 @if($detalle->proxima_aplicacion ?? null) · Seguimiento {{ $detalle->proxima_aplicacion }} @endif
                 @if($detalle->observacion ?? null) · {{ $detalle->observacion }} @endif</p>

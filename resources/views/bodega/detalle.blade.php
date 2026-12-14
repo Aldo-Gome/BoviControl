@@ -6,8 +6,8 @@
     <section>
         <p>{{ $insumo->categoria->nombre }} · {{ $insumo->trashed() ? 'Baja' : ($insumo->estado ? 'Activo' : 'Inactivo') }}</p>
         <dl class="ficha">
-            <div><dt>Existencias</dt><dd>{{ $insumo->stock_actual }} {{ $insumo->unidad->codigo }}</dd></div>
-            <div><dt>Mínimo</dt><dd>{{ $insumo->stock_minimo }} {{ $insumo->unidad->codigo }}</dd></div>
+            <div><dt>Existencias</dt><dd>{{ \Brick\Math\BigDecimal::of((string) $insumo->stock_actual)->toScale(2, \Brick\Math\RoundingMode::HalfUp) }} {{ $insumo->unidad->codigo }}</dd></div>
+            <div><dt>Mínimo</dt><dd>{{ \Brick\Math\BigDecimal::of((string) $insumo->stock_minimo)->toScale(2, \Brick\Math\RoundingMode::HalfUp) }} {{ $insumo->unidad->codigo }}</dd></div>
             <div><dt>Costo de referencia por {{ $insumo->unidad->codigo }}</dt><dd>HNL {{ $insumo->costo_unitario }}</dd></div>
         </dl>
         @can('administrar', App\Models\Insumo::class)
@@ -56,7 +56,7 @@
         <h2>Libro de movimientos</h2>
         @forelse($lista as $movimiento)
             <p><strong>#{{ $movimiento->id }} · {{ $movimiento->origen }} · {{ $movimiento->sentido }}</strong>
-                · {{ $movimiento->cantidad }} {{ $insumo->unidad->codigo }}
+                · {{ \Brick\Math\BigDecimal::of((string) $movimiento->cantidad)->toScale(2, \Brick\Math\RoundingMode::HalfUp) }} {{ $insumo->unidad->codigo }}
                 · HNL {{ $movimiento->costo_unitario }} por unidad · {{ $movimiento->fecha }} UTC
                 @if($movimiento->reversa_de_id) · Contrapartida de #{{ $movimiento->reversa_de_id }} @endif
                 @if($movimiento->reverso) · Revertido por #{{ $movimiento->reverso->id }} @endif

@@ -3,7 +3,7 @@
     <label>Producto<select data-campo="producto_id" name="detalles[{{ $i }}][producto_id]" required>
         <option value="">Selecciona</option>
         @foreach($productos as $producto)
-            <option value="{{ $producto->id }}" @selected(($fila['producto_id'] ?? null) == $producto->id)>{{ $producto->codigo }} · {{ $producto->nombre }} ({{ $producto->tipo }} · {{ $producto->unidad->codigo }} · L {{ $producto->precio }})</option>
+            <option value="{{ $producto->id }}" @selected(($fila['producto_id'] ?? null) == $producto->id)>{{ $producto->codigo }} · {{ $producto->nombre }} ({{ $producto->tipo }} · {{ $producto->unidad->codigo }} · L {{ \Brick\Math\BigDecimal::of((string) $producto->precio)->toScale(2, \Brick\Math\RoundingMode::HalfUp) }})</option>
         @endforeach
     </select></label>
     <label>Entrega de leche (solo leche)<select data-campo="entrega_leche_id" name="detalles[{{ $i }}][entrega_leche_id]">

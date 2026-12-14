@@ -7,9 +7,9 @@
         <p><strong>{{ ucfirst(strtolower($entrega->estado)) }}</strong>
             · {{ $entrega->lote?->nombre }}
             · {{ $entrega->fecha }} · Turno {{ $entrega->turno }} (corte {{ $corteLocal }} hora de la finca)</p>
-        <p>Producción total: <strong>{{ $resumen['produccion'] }} L</strong>
-            · Aplicados: {{ $resumen['litros_aplicados'] }} L
-            · Disponibles: <strong>{{ $resumen['litros_disponibles'] }} L</strong></p>
+        <p>Producción total: <strong>{{ \Brick\Math\BigDecimal::of((string) $resumen['produccion'])->toScale(2, \Brick\Math\RoundingMode::HalfUp) }} L</strong>
+            · Aplicados: {{ \Brick\Math\BigDecimal::of((string) $resumen['litros_aplicados'])->toScale(2, \Brick\Math\RoundingMode::HalfUp) }} L
+            · Disponibles: <strong>{{ \Brick\Math\BigDecimal::of((string) $resumen['litros_disponibles'])->toScale(2, \Brick\Math\RoundingMode::HalfUp) }} L</strong></p>
         @if($entrega->estado === 'BORRADOR')
             <div class="acciones">
                 <a class="boton" href="{{ route('leche.editar', $entrega) }}">Editar borrador</a>
@@ -45,7 +45,7 @@
         @forelse($detalles as $detalle)
             <p><strong>{{ $detalle->arete }}</strong>
                 @if($detalle->alias) ({{ $detalle->alias }}) @endif
-                · {{ \Brick\Math\BigDecimal::of((string) $detalle->litros_producidos)->toScale(6) }} L</p>
+                · {{ \Brick\Math\BigDecimal::of((string) $detalle->litros_producidos)->toScale(2, \Brick\Math\RoundingMode::HalfUp) }} L</p>
         @empty
             <p>Agrega al menos un detalle para confirmar la entrega.</p>
         @endforelse
