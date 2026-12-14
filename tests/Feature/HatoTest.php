@@ -56,6 +56,39 @@ class HatoTest extends TestCase
         $this->patch('/hato/catalogos/razas/1')->assertForbidden();
     }
 
+    public function test_ficha_edicion_catalogos_y_baja_desde_blade(): void
+    {
+        $admin = $this->ingresar('administrador');
+        $datos = $this->datos();
+        $this->post('/hato', $datos)->assertRedirect('/hato');
+        $animal = Animal::sole();
+        $uri = "/hato/$animal->id";
+        $this->get($uri)->assertOk()->assertSee('Editar ficha')->assertSee('Dar de baja');
+        $this->get("$uri/editar")->assertOk()->assertSee('HN-001')->assertDontSee('name="arete"', false);
+        $this->patch($uri, ['arete' => 'Otra'])->assertSessionHasErrors('arete');
+        $this->patch($uri, ['alias' => 'Luna'])->assertRedirect($uri);
+        $this->get('/hato?buscar=lun&sexo=H')->assertSee('Luna');
+        $this->get('/hato?sexo=M')->assertDontSee('Luna');
+        $this->patch('/hato/catalogos/razas/'.$datos['raza_id'], ['nombre' => 'Nueva'])->assertSessionHasNoErrors();
+        $this->get('/hato/catalogos?buscar=Nue')->assertOk()->assertSee('Editar Nueva')->assertDontSee('Editar Leche');
+        $this->get($uri)->assertSee('Nueva');
+        $this->delete($uri)->assertSessionHasErrors('motivo');
+        $this->delete($uri, ['motivo' => 'Retiro'])->assertRedirect('/hato');
+        $this->get($uri)->assertNotFound();
+        $this->assertDatabaseHas('auditorias', ['origen' => 'WEB', 'accion' => 'BAJA', 'user_id' => $admin->id]);
+    }
+
+    public function test_operador_solo_consulta_la_ficha_existente(): void
+    {
+        $this->ingresar('operador');
+        $this->post('/hato', $this->datos())->assertRedirect('/hato');
+        $uri = '/hato/'.Animal::sole()->id;
+        $this->get($uri)->assertOk()->assertDontSee('Editar ficha')->assertDontSee('Dar de baja');
+        $this->get("$uri/editar")->assertForbidden();
+        $this->patch($uri, ['alias' => 'Luna'])->assertForbidden();
+        $this->delete($uri, ['motivo' => 'Retiro'])->assertForbidden();
+    }
+
     public function test_catalogos_y_activacion(): void
     {
         $admin = $this->ingresar('administrador');

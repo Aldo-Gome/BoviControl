@@ -4,33 +4,34 @@
     <a href="{{ route('hato') }}">← Hato y animales</a>
     <h1>Catálogos del hato</h1>
     <p>Desactivar una opción la retira de los nuevos registros y conserva las fichas existentes.</p>
+    <form class="acciones" method="get" action="{{ route('hato.catalogos') }}">
+        <input type="search" name="buscar" aria-label="Nombre del catálogo" placeholder="Buscar por nombre" maxlength="80" value="{{ $filtros['buscar'] ?? '' }}">
+        <label>Estado<select name="estado">
+            <option value="">Todos</option>
+            <option value="1" @selected(($filtros['estado'] ?? '') === '1')>Activo</option>
+            <option value="0" @selected(($filtros['estado'] ?? '') === '0')>Inactivo</option>
+        </select></label>
+        <button>Filtrar</button>
+        <a href="{{ route('hato.catalogos') }}">Limpiar</a>
+    </form>
     @foreach(App\Enums\CatalogoHato::cases() as $tipo)
         <section>
             <h2>{{ $tipo->titulo() }}</h2>
-            <form method="post" class="rejilla" action="{{ route('hato.crear', $tipo) }}">
-                @csrf
-                <input type="hidden" name="catalogo" value="{{ $tipo->value }}">
-                <label>Nombre<input name="nombre" required maxlength="80" value="{{ old('catalogo') === $tipo->value ? old('nombre') : '' }}"></label>
-                @if($tipo === App\Enums\CatalogoHato::Categoria)
-                    <label>Sexo<select name="sexo_aplicable">
-                        @foreach(['AMBOS' => 'Ambos sexos', 'H' => 'Hembras', 'M' => 'Machos'] as $codigo => $nombre)
-                            <option value="{{ $codigo }}" @selected(old('sexo_aplicable') === $codigo)>{{ $nombre }}</option>
-                        @endforeach
-                    </select></label>
-                    <label>Desde (meses)<input type="number" name="edad_minima_meses" min="0" max="65535" required value="{{ old('edad_minima_meses', 0) }}"></label>
-                    <label>Hasta antes de (meses)<input type="number" name="edad_maxima_meses" min="1" max="65535" placeholder="Sin límite" value="{{ old('edad_maxima_meses') }}"></label>
-                @endif
-                <button>Agregar</button>
-            </form>
+            @include('hato.formulario-catalogo', ['item' => null])
             @foreach($opciones[$tipo->value] as $opcion)
-                <form method="post" class="acciones" action="{{ route('hato.estado', [$tipo, $opcion->id]) }}">
+                <form method="post" class="acciones" action="{{ route('hato.catalogos.actualizar', [$tipo, $opcion->id]) }}">
                     @csrf
                     @method('PATCH')
                     <strong>@include('hato.opcion')</strong>
                     <span>{{ $opcion->estado ? 'Activo' : 'Inactivo' }}</span>
                     <button name="estado" value="{{ $opcion->estado ? 0 : 1 }}">{{ $opcion->estado ? 'Desactivar' : 'Activar' }}</button>
                 </form>
+                <details @if(old('formulario') === $tipo->value.'-'.$opcion->id) open @endif>
+                    <summary>Editar {{ $opcion->nombre }}</summary>
+                    @include('hato.formulario-catalogo', ['item' => $opcion])
+                </details>
             @endforeach
+            @include('hato.paginas', ['lista' => $opciones[$tipo->value]])
         </section>
     @endforeach
     <a class="boton" href="{{ route('hato.nuevo') }}">Registrar animal</a>

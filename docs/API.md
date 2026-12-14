@@ -1,6 +1,6 @@
 # Infraestructura REST y Sanctum
 
-Estado del 13 de diciembre de 2026. Implementación verificada hasta 9b. Quedan pendientes los pasos 10 y 11. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
+Estado del 13 de diciembre de 2026. Implementación verificada hasta la etapa 10. Queda pendiente la colección de la etapa 11. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
 
 ## 4–5 · Infraestructura implementada
 
@@ -98,11 +98,37 @@ La contraseña nueva requiere confirmación, mínimo 12 caracteres, máximo 72 b
 
 Además de 401 y 429, se espera 403 al carecer del permiso, 404 para una cuenta o rol inexistente, 409 al intentar dejar el sistema sin administrador activo y 422 ante errores de validación. El conjunto de pruebas de acceso, autenticación y [administración](../tests/Feature/Api/V1/UsuariosTest.php) cubre V03. Las evidencias de Postman siguen pendientes.
 
-## 10–11 · Cierre de acceso y hato antes de lotes
+## 10 · Animales y catálogos
+
+Todas las rutas usan el prefijo `/api/v1`, Bearer y la Policy de animales. El facturador no tiene acceso. Los resultados individuales se entregan en `data`. Las listas incluyen `data`, `links` y `meta`, con 15 registros por página y `page` desde 1. Las altas devuelven el recurso y la cabecera `Location`.
+
+| Método y ruta | Permiso | Resultado |
+| --- | --- | --- |
+| GET `/animales` o `/animales/{animal}` | Administrador y operador | 200. Lista o ficha con nombres de catálogos y aretes de progenitores |
+| POST `/animales` | Administrador y operador | 201. Alta con arete único permanente |
+| PATCH `/animales/{animal}` | Administrador | 200. Corrección parcial de una ficha activa |
+| DELETE `/animales/{animal}` | Administrador | 204. Baja lógica con cuerpo JSON `{"motivo":"Retiro administrativo"}`, hasta 255 caracteres |
+| GET `/catalogos/{tipo}` o `/catalogos/{tipo}/{id}` | Administrador y operador | 200. El operador solo ve opciones activas |
+| POST `/catalogos/{tipo}` | Administrador | 201. Crear opción activa |
+| PATCH `/catalogos/{tipo}/{id}` | Administrador | 200. Editar campos o reactivar con `{"estado":true}` |
+| DELETE `/catalogos/{tipo}/{id}` | Administrador | 204. Desactivar conservando las referencias |
+
+Los tipos válidos son `razas`, `categorias_animales` y `propositos_productivos`. Filtrar por `buscar` (nombre) y `estado` (0 o 1). Enviar un `nombre` único de hasta 80 caracteres. Para categorías añadir `sexo_aplicable` (H, M o AMBOS), `edad_minima_meses` inclusiva y, opcionalmente, `edad_maxima_meses` exclusiva. Usar `null` para retirar el máximo. Una categoría en uso se puede renombrar, desactivar o ampliar. Reducir el intervalo o restringir el sexo requiere otra categoría.
+
+Para registrar un animal, reemplazar los identificadores del ejemplo por los de opciones activas.
+
+```json
+{"arete":"HN-001","sexo":"H","raza_id":1,"categoria_animal_id":2,"proposito_productivo_id":3}
+```
+
+Son opcionales `alias`, `fecha_nacimiento` (AAAA-MM-DD), `peso_inicial_kg` positivo de hasta seis decimales, `madre_id` y `padre_id`. Para desvincular un progenitor enviar su campo con `null`. Omitir siempre el arete en PATCH. El servidor controla estado, responsables y auditoría. Buscar por arete o alias con `buscar` y filtrar por `sexo`, `estado` (ACTIVO o VENDIDO) y los tres identificadores de catálogo. Las bajas salen de la consulta y mantienen reservado el arete.
+
+Además de 401, 403 y 429, se espera 404 para recursos ausentes, tipos desconocidos o bajas, 409 ante conflictos de estado o restricciones de una categoría asignada y 422 por datos inválidos, incluidos ciclos, modificación del arete o falta de motivo. Ver [pruebas API](../tests/Feature/Api/V1/HatoTest.php) y [pruebas Blade](../tests/Feature/HatoTest.php).
+
+## 11 · Cierre de acceso y hato antes de lotes
 
 | Avance y objetivo | Archivos previstos y dependencias | Riesgo y aceptación esperada |
 | --- | --- | --- |
-| 10. CRUD de animales y catálogos | Tras 9b, Hato, modelos y relaciones, consultas, Form Requests, Policies, controladores Blade y API, vistas, recursos y pruebas | Compartir búsqueda, filtros y paginación en servidor. Devolver recursos desde altas y cambios. Verificar permisos y paridad, arete permanente, genealogía acíclica bajo bloqueo y catálogos desactivables. La baja exige motivo y cierre transaccional de cualquier ubicación abierta. No implementar borrado físico ni ventas en este flujo |
 | 11. Evidencias de Postman | Tras validar las rutas anteriores, colección y plantilla de entorno en `postman/`, con instrucciones de ejecución | Importar en un entorno limpio, ejecutar solo contra pruebas y verificar respuestas y ausencia de secretos en archivos exportados |
 
 La colección se llamará **BoviControl API - ISC305**. Organizar por autenticación, usuarios, roles, animales y catálogos. Añadir después cada módulo con su entrega. Usar una URL base de pruebas, variables locales para credenciales y token temporal, autenticación Bearer heredada salvo login, ejemplos ficticios, captura del token al ingresar y limpieza al salir.

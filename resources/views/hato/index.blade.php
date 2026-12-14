@@ -10,29 +10,38 @@
         @endcan
     </nav>
     <section>
-        <form class="acciones" action="{{ route('hato') }}">
-            <input type="search" name="buscar" aria-label="Arete o alias" placeholder="Arete o alias" maxlength="80" value="{{ $busqueda }}">
+        <form class="rejilla" action="{{ route('hato') }}">
+            <label>Buscar<input type="search" name="buscar" placeholder="Arete o alias" maxlength="80" value="{{ $filtros['buscar'] ?? '' }}"></label>
+            <label>Sexo<select name="sexo">
+                <option value="">Ambos</option>
+                <option value="H" @selected(($filtros['sexo'] ?? '') === 'H')>Hembra</option>
+                <option value="M" @selected(($filtros['sexo'] ?? '') === 'M')>Macho</option>
+            </select></label>
+            <label>Estado<select name="estado">
+                <option value="">Todos</option>
+                <option value="ACTIVO" @selected(($filtros['estado'] ?? '') === 'ACTIVO')>Activo</option>
+                <option value="VENDIDO" @selected(($filtros['estado'] ?? '') === 'VENDIDO')>Vendido</option>
+            </select></label>
+            @foreach(App\Enums\CatalogoHato::cases() as $tipo)
+                <label>{{ $tipo->titulo() }}<select name="{{ $tipo->campo() }}">
+                    <option value="">Cualquiera</option>
+                    @foreach($opciones[$tipo->value] as $opcion)
+                        <option value="{{ $opcion->id }}" @selected(($filtros[$tipo->campo()] ?? '') == $opcion->id)>{{ $opcion->nombre }}</option>
+                    @endforeach
+                </select></label>
+            @endforeach
             <button>Buscar</button>
-            @if($busqueda !== '')<a href="{{ route('hato') }}">Limpiar</a>@endif
+            <a href="{{ route('hato') }}">Limpiar filtros</a>
         </form>
         @forelse($animales as $animal)
             <details class="animal">
-                <summary>{{ $animal->arete }} {{ $animal->alias }} <span>· {{ $animal->categoria }} · {{ $animal->raza }} · {{ $animal->estado }}</span></summary>
-                <dl class="ficha">
-                    <div><dt>Sexo</dt><dd>{{ $animal->sexo === 'H' ? 'Hembra' : 'Macho' }}</dd></div>
-                    <div><dt>Propósito</dt><dd>{{ $animal->proposito }}</dd></div>
-                    <div><dt>Nacimiento</dt><dd>{{ $animal->fecha_nacimiento ?? 'Sin fecha' }}</dd></div>
-                    <div><dt>Peso inicial</dt><dd>{{ $animal->peso_inicial_kg ? rtrim(rtrim($animal->peso_inicial_kg, '0'), '.').' kg' : 'Sin peso' }}</dd></div>
-                    <div><dt>Madre</dt><dd>{{ $animal->madre ?? 'Desconocida' }}</dd></div>
-                    <div><dt>Padre</dt><dd>{{ $animal->padre ?? 'Desconocido' }}</dd></div>
-                </dl>
+                <summary>{{ $animal->arete }} {{ $animal->alias }} <span>· {{ $animal->categoria->nombre }} · {{ $animal->raza->nombre }} · {{ $animal->estado }}</span></summary>
+                @include('hato.ficha')
+                <a href="{{ route('hato.show', $animal) }}">Ver ficha completa</a>
             </details>
         @empty
-            <p>{{ $busqueda === '' ? 'Aún no hay animales registrados.' : 'No hay coincidencias para esta búsqueda.' }}</p>
+            <p>{{ ! array_filter($filtros) ? 'Aún no hay animales registrados.' : 'No hay coincidencias para esta búsqueda.' }}</p>
         @endforelse
-        <nav class="acciones">
-            @if($animales->previousPageUrl())<a href="{{ $animales->previousPageUrl() }}">← Anterior</a>@endif
-            @if($animales->nextPageUrl())<a href="{{ $animales->nextPageUrl() }}">Siguiente →</a>@endif
-        </nav>
+        @include('hato.paginas', ['lista' => $animales])
     </section>
 @endsection

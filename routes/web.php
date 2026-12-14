@@ -22,11 +22,15 @@ Route::middleware(['auth', AccesoVigente::class])->group(function () {
         Route::get('/', 'index')->name('hato');
         Route::get('/nuevo', 'formulario')->name('hato.nuevo');
         Route::post('/', 'registrar')->name('hato.registrar');
+        Route::get('/{animal}', 'show')->whereNumber('animal')->name('hato.show');
+        Route::get('/{animal}/editar', 'editar')->whereNumber('animal')->can('corregir', Animal::class)->name('hato.editar');
+        Route::patch('/{animal}', 'actualizar')->whereNumber('animal')->can('corregir', Animal::class)->name('hato.actualizar');
+        Route::delete('/{animal}', 'baja')->whereNumber('animal')->can('baja', Animal::class)->name('hato.baja');
 
         Route::middleware('can:catalogos,'.Animal::class)->group(function () {
             Route::get('/catalogos', 'catalogos')->name('hato.catalogos');
             Route::post('/catalogos/{tipo}', 'crear')->name('hato.crear');
-            Route::patch('/catalogos/{tipo}/{id}', 'estado')->whereNumber('id')->name('hato.estado');
+            Route::patch('/catalogos/{tipo}/{id}', 'actualizarCatalogo')->whereNumber('id')->name('hato.catalogos.actualizar');
         });
     });
 

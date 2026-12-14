@@ -4,75 +4,94 @@ namespace App\Http\Controllers;
 
 use App\Enums\CatalogoHato;
 use App\Http\Requests\AnimalRequest;
+use App\Http\Requests\BajaAnimalRequest;
 use App\Http\Requests\CatalogoHatoRequest;
+use App\Http\Requests\ListarAnimalesRequest;
+use App\Http\Requests\ListarCatalogosRequest;
 use App\Models\Animal;
+use App\Services\CatalogosHato;
+use App\Services\ConsultaHato;
 use App\Services\Hato;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class HatoController extends Controller
 {
-    public function index(Request $request): View
-    {
-        $busqueda = $request->validate(['buscar' => ['nullable', 'string', 'max:80']])['buscar'] ?? '';
-        $animales = Animal::join('razas as r', 'r.id', 'animales.raza_id')
-            ->join('categorias_animales as c', 'c.id', 'animales.categoria_animal_id')
-            ->join('propositos_productivos as p', 'p.id', 'animales.proposito_productivo_id')
-            ->leftJoin('animales as m', 'm.id', 'animales.madre_id')
-            ->leftJoin('animales as t', 't.id', 'animales.padre_id')
-            ->select('animales.*', 'r.nombre as raza', 'c.nombre as categoria', 'p.nombre as proposito', 'm.arete as madre', 't.arete as padre')
-            ->when($busqueda !== '', fn ($query) => $query->where(fn ($q) => $q
-                ->whereLike('animales.arete', "%$busqueda%")->orWhereLike('animales.alias', "%$busqueda%")))
-            ->orderByDesc('animales.id')->simplePaginate(15)->withQueryString();
+    public function __construct(private ConsultaHato $consulta) {}
 
-        return view('hato.index', compact('animales', 'busqueda'));
+    public function index(ListarAnimalesRequest $request): View
+    {
+        return view('hato.index', [
+            'animales' => $this->consulta->animales($request->validated()),
+            'filtros' => $request->validated(),
+            'opciones' => $this->consulta->selectores(incluirInactivas: true),
+        ]);
     }
 
-    public function formulario(): View
+    public function show(Animal $animal): View
+    {
+        return view('hato.detalle', ['animal' => $animal->load(ConsultaHato::RELACIONES)]);
+    }
+
+    public function editar(Animal $animal): View
+    {
+        abort_unless($animal->estado === 'ACTIVO', 409);
+
+        return $this->formulario($animal);
+    }
+
+    public function formulario(?Animal $ficha = null): View
     {
         return view('hato.alta', [
-            'opciones' => $this->opciones(true),
-            'padres' => Animal::orderBy('arete')->get(['id', 'arete', 'sexo', 'alias'])->groupBy('sexo'),
+            'ficha' => $ficha,
+            'opciones' => $this->consulta->selectores($ficha),
+            'padres' => $this->consulta->progenitores($ficha),
             'hoy' => now('America/Tegucigalpa')->toDateString(),
         ]);
     }
 
-    public function catalogos(): View
+    public function registrar(AnimalRequest $request, Hato $hato): RedirectResponse
     {
-        return view('hato.catalogos', ['opciones' => $this->opciones(false)]);
+        $animal = $hato->registrar($request->user(), $request->validated());
+
+        return redirect()->route('hato')->with('mensaje', 'Animal registrado con el arete '.$animal->arete.'.');
     }
 
-    private function opciones(bool $activas): array
+    public function actualizar(AnimalRequest $request, Animal $animal, Hato $hato): RedirectResponse
+    {
+        $actual = $hato->actualizar($request->user(), $animal, $request->validated());
+
+        return redirect()->route('hato.show', $actual)->with('mensaje', 'Ficha actualizada.');
+    }
+
+    public function baja(BajaAnimalRequest $request, Animal $animal, Hato $hato): RedirectResponse
+    {
+        $hato->baja($request->user(), $animal, $request->validated('motivo'));
+
+        return redirect()->route('hato')->with('mensaje', 'Baja registrada para el arete '.$animal->arete.'.');
+    }
+
+    public function catalogos(ListarCatalogosRequest $request): View
     {
         $opciones = [];
         foreach (CatalogoHato::cases() as $tipo) {
-            $opciones[$tipo->value] = DB::table($tipo->value)
-                ->when($activas, fn ($query) => $query->where('estado', 1))->orderBy('nombre')->get();
+            $opciones[$tipo->value] = $this->consulta->catalogo($tipo, $request->user(), $request->validated(), 'pagina_'.$tipo->value);
         }
 
-        return $opciones;
+        return view('hato.catalogos', ['opciones' => $opciones, 'filtros' => $request->validated()]);
     }
 
-    public function registrar(AnimalRequest $request, Hato $hato): RedirectResponse
+    public function crear(CatalogoHatoRequest $request, CatalogoHato $tipo, CatalogosHato $servicio): RedirectResponse
     {
-        $hato->registrar($request->user(), $request->validated());
-
-        return redirect()->route('hato')->with('mensaje', 'Animal registrado con el arete '.$request->validated('arete').'.');
-    }
-
-    public function crear(CatalogoHatoRequest $request, CatalogoHato $tipo, Hato $hato): RedirectResponse
-    {
-        $hato->crearCatalogo($request->user(), $tipo, $request->validated());
+        $servicio->guardar($request->user(), $tipo, $request->validated());
 
         return back()->with('mensaje', 'Opción agregada al catálogo.');
     }
 
-    public function estado(CatalogoHatoRequest $request, CatalogoHato $tipo, int $id, Hato $hato): RedirectResponse
+    public function actualizarCatalogo(CatalogoHatoRequest $request, CatalogoHato $tipo, int $id, CatalogosHato $servicio): RedirectResponse
     {
-        $hato->cambiarEstado($request->user(), $tipo, $id, $request->boolean('estado'));
+        $servicio->guardar($request->user(), $tipo, $request->validated(), $id);
 
-        return back()->with('mensaje', 'Estado actualizado.');
+        return back()->with('mensaje', 'Catálogo actualizado.');
     }
 }

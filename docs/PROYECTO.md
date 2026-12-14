@@ -16,7 +16,15 @@ Se validaron la instalación basal (`8b61485`), el acceso web con auditoría (`0
 
 Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores separados y una sola implementación de las reglas de negocio. La web conserva sesiones y CSRF. La API usará Bearer bajo `/api/v1/`. Eloquent, Form Requests, Policies, consultas y servicios serán comunes. Blade y los API Resources determinarán la presentación.
 
-**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7` y endpoints de autenticación en `b39bcba`. Administración de cuentas y roles verificada en web y API. El siguiente avance corresponde al hato en la etapa 10 del [plan de API](API.md).
+**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. Etapa 10 lista para revisión. Sigue la colección de Postman de la etapa 11 del [plan de API](API.md).
+
+### Animales y catálogos en Blade y API · etapa 10
+
+- Desde `/hato` el administrador y el operador pueden filtrar, consultar fichas y registrar animales. Se reservan al administrador la edición, la baja y la gestión de razas, categorías y propósitos. El operador puede consultar las opciones activas por API. El facturador queda fuera del hato.
+- Las fichas y catálogos comparten servicios, validaciones, autorización y consultas paginadas. El arete es permanente. Las correcciones comprueban ascendientes y crías bajo bloqueo. Las categorías con animales admiten ampliaciones de sexo o edad. Para restringir sus criterios se requiere una categoría nueva por conservación del historial.
+- La baja administrativa exige motivo, conserva el registro y cierra la ubicación abierta con la misma fecha UTC. Las dos auditorías comparten operación y transacción. La venta queda para facturación.
+- El 13 de diciembre pasaron Pint, `git diff --check` y PHPUnit con 53 pruebas y 815 aserciones. Laravel registró diez rutas Blade y diez de API para el hato. Las diez pruebas añadidas cubren ambos canales, Bearer real de prueba, permisos, filtros, paginación, edición, ciclos indirectos, catálogos, baja y reversión ante fallo de la segunda auditoría.
+- Se confirmó `SELECT DATABASE()` en `bovicontrol_testing` antes y después. Se conservaron ocho migraciones, tres roles, cinco unidades y cero registros en usuarios, tokens, auditorías, animales, los tres catálogos, lotes e historial. Sin migraciones ni seeders. Las pruebas de genealogía ejercitan bloqueos en una conexión. La contención entre conexiones independientes no se midió.
 
 ### Usuarios y roles · etapa 9b
 
@@ -38,7 +46,7 @@ Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores 
 - El 13 de diciembre PHPUnit pasó 34 pruebas con 507 aserciones. Se comprobaron los tres orígenes, intentos de suplantar datos de auditoría, expiración, cierre individual, revocación por cada causa, conservación de tokens ajenos y reversión ante fallos de auditoría. Se intercaló una desactivación y reactivación entre la lectura y el bloqueo en una misma conexión. Queda por comprobar la concurrencia con conexiones independientes.
 - Antes y después de la suite se observaron ocho migraciones, tres roles, cinco unidades y cero usuarios, tokens, auditorías y registros del hato. No se modificaron las referencias ni las migraciones existentes.
 
-Para cerrar acceso y hato con los [criterios nuevos](IMPLEMENTACION.md) faltan el CRUD pendiente de animales y catálogos, sus pruebas en ambos canales y la colección. Potreros y lotes esperan ese cierre.
+Para cerrar acceso y hato con los [criterios nuevos](IMPLEMENTACION.md) falta validar la colección de Postman. Potreros y lotes esperan ese cierre.
 
 ### Infraestructura REST y Sanctum · etapas 4–5
 

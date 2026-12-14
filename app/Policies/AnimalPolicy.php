@@ -15,4 +15,14 @@ class AnimalPolicy
     {
         return $actor->habilitado() && $actor->rol->codigo === 'administrador';
     }
+
+    public function corregir(User $actor): bool
+    {
+        return $actor->habilitado() && $actor->rol->codigo === 'administrador';
+    }
+
+    public function baja(User $actor): bool
+    {
+        return $actor->habilitado() && $actor->rol->codigo === 'administrador';
+    }
 }

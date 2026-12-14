@@ -10,18 +10,26 @@ class CatalogoHatoRequest extends FormRequest
 {
     public function rules(): array
     {
-        if ($this->isMethod('patch')) {
-            return ['estado' => ['required', 'boolean']];
-        }
-
         $tipo = $this->route('tipo');
-        $rules = ['nombre' => ['required', 'string', 'max:80', Rule::unique($tipo->value)]];
+        $alta = $this->isMethod('post');
+        $presencia = $alta ? 'required' : 'sometimes';
+        $nombre = Rule::unique($tipo->value, 'nombre');
+        if (! $alta) {
+            $nombre->ignore((int) $this->route('id'));
+        }
+        $rules = ['nombre' => [$presencia, 'filled', 'string', 'max:80', $nombre]];
+        if (! $alta) {
+            $rules['estado'] = ['sometimes', 'boolean'];
+        }
         if ($tipo === CatalogoHato::Categoria) {
             $rules += [
-                'sexo_aplicable' => ['required', 'in:H,M,AMBOS'],
-                'edad_minima_meses' => ['required', 'integer', 'between:0,65535'],
-                'edad_maxima_meses' => ['nullable', 'integer', 'between:1,65535', 'gt:edad_minima_meses'],
+                'sexo_aplicable' => [$presencia, 'in:H,M,AMBOS'],
+                'edad_minima_meses' => [$presencia, 'integer', 'between:0,65535'],
+                'edad_maxima_meses' => ['nullable', 'integer', 'between:1,65535'],
             ];
+            if ($this->has('edad_minima_meses')) {
+                $rules['edad_maxima_meses'][] = 'gt:edad_minima_meses';
+            }
         }
 
         return $rules;

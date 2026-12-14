@@ -13,65 +13,105 @@ use Illuminate\Validation\ValidationException;
 
 class Hato
 {
-    public function __construct(private Auditoria $auditoria) {}
+    private const CAMPOS = [
+        'alias', 'raza_id', 'categoria_animal_id', 'proposito_productivo_id',
+        'sexo', 'fecha_nacimiento', 'peso_inicial_kg', 'madre_id', 'padre_id',
+    ];
 
-    public function crearCatalogo(User $actor, CatalogoHato $tipo, array $datos): void
+    public function __construct(private Auditoria $auditoria, private Genealogia $genealogia) {}
+
+    public function registrar(User $actor, array $datos): Animal
     {
-        DB::transaction(function () use ($actor, $tipo, $datos) {
-            $this->autorizar($actor, 'catalogos');
-            $datos = Arr::only($datos, $tipo === CatalogoHato::Categoria
-                ? ['nombre', 'sexo_aplicable', 'edad_minima_meses', 'edad_maxima_meses']
-                : ['nombre']);
-            try {
-                $id = DB::table($tipo->value)->insertGetId($datos + ['created_by' => $actor->id]);
-            } catch (UniqueConstraintViolationException) {
-                throw ValidationException::withMessages(['nombre' => 'El nombre ya existe en este catálogo.']);
-            }
-            $this->auditoria->registrar('HATO', 'CREAR', $actor, $tipo->value, $id, null, $datos);
-        });
+        return $this->guardar($actor, $datos, null);
     }
 
-    public function cambiarEstado(User $actor, CatalogoHato $tipo, int $id, bool $estado): void
+    public function actualizar(User $actor, Animal $animal, array $datos): Animal
     {
-        DB::transaction(function () use ($actor, $tipo, $id, $estado) {
-            $this->autorizar($actor, 'catalogos');
-            $registro = DB::table($tipo->value)->where('id', $id);
-            $actual = $registro->lockForUpdate()->firstOrFail();
-            if ((bool) $actual->estado === $estado) {
-                return;
-            }
-            $registro->update(['estado' => $estado, 'updated_by' => $actor->id, 'updated_at' => now()]);
-            $this->auditoria->registrar('HATO', $estado ? 'ACTIVAR' : 'DESACTIVAR', $actor, $tipo->value, $id,
-                ['estado' => ! $estado], ['estado' => $estado]);
-        });
+        return $this->guardar($actor, $datos, $animal->id);
     }
 
-    public function registrar(User $actor, array $datos): void
+    private function guardar(User $actor, array $datos, ?int $id): Animal
     {
-        DB::transaction(function () use ($actor, $datos) {
-            $this->autorizar($actor, 'registrar');
-            $datos = Arr::only($datos, [
-                'arete', 'alias', 'raza_id', 'categoria_animal_id', 'proposito_productivo_id',
-                'sexo', 'fecha_nacimiento', 'peso_inicial_kg', 'madre_id', 'padre_id',
-            ]);
+        return DB::transaction(function () use ($actor, $datos, $id) {
+            $this->autorizar($actor, $id ? 'corregir' : 'registrar');
+            $animal = $id ? $this->activo($id) : new Animal;
+            $campos = $id ? self::CAMPOS : [...self::CAMPOS, 'arete'];
+            $cambios = Arr::only($datos, $campos);
+            if (! $cambios) {
+                throw ValidationException::withMessages(['animal' => 'Indica los datos que deseas modificar.']);
+            }
+
+            $antes = $id ? $animal->only($campos) : null;
+            $animal->forceFill($cambios);
+            if ($id && ! $animal->isDirty()) {
+                return $animal;
+            }
             foreach (CatalogoHato::cases() as $tipo) {
-                $opcion = DB::table($tipo->value)->where('id', $datos[$tipo->campo()])
-                    ->where('estado', 1)->sharedLock()->first();
+                $campo = $tipo->campo();
+                if (! $animal->isDirty($campo)
+                    && ! ($tipo === CatalogoHato::Categoria && $animal->isDirty(['sexo', 'fecha_nacimiento']))) {
+                    continue;
+                }
+                $opcion = $tipo->consulta()->whereKey($animal->$campo)->where('estado', 1)->sharedLock()->first();
                 if (! $opcion) {
-                    throw ValidationException::withMessages([$tipo->campo() => $tipo->titulo().' sin disponibilidad. Selecciona una opción activa.']);
+                    throw ValidationException::withMessages([$campo => $tipo->titulo().' sin disponibilidad. Selecciona una opción activa.']);
                 }
                 if ($tipo === CatalogoHato::Categoria) {
-                    $this->validarCategoria($opcion, $datos);
+                    $this->validarCategoria($opcion, $animal->getAttributes());
                 }
             }
 
-            $this->validarProgenitores($datos);
+            $this->genealogia->validar($animal);
+            $animal->setAttribute($id ? 'updated_by' : 'created_by', $actor->id);
             try {
-                $id = DB::table('animales')->insertGetId($datos + ['created_by' => $actor->id]);
+                $animal->save();
             } catch (UniqueConstraintViolationException) {
                 throw ValidationException::withMessages(['arete' => 'El arete ya está registrado.']);
             }
-            $this->auditoria->registrar('HATO', 'REGISTRAR', $actor, 'animales', $id, null, $datos);
+            $animal->refresh();
+            $this->auditoria->registrar('HATO', $id ? 'ACTUALIZAR' : 'REGISTRAR', $actor, 'animales',
+                $animal->id, $antes, $animal->only($campos));
+
+            return $animal;
+        }, 3);
+    }
+
+    private function activo(int $id): Animal
+    {
+        $animal = Animal::lockForUpdate()->findOrFail($id);
+        if ($animal->estado !== 'ACTIVO') {
+            throw ValidationException::withMessages(['estado' => 'Solo se puede modificar un animal activo.'])->status(409);
+        }
+
+        return $animal;
+    }
+
+    public function baja(User $actor, Animal $animal, string $motivo): void
+    {
+        DB::transaction(function () use ($actor, $animal, $motivo) {
+            $this->autorizar($actor, 'baja');
+            $actual = $this->activo($animal->id);
+            $intervalo = DB::table('historial_lotes')->where('animal_abierto_id', $actual->id)->lockForUpdate()->first();
+            if ($intervalo) {
+                DB::table('lotes')->where('id', $intervalo->lote_id)->lockForUpdate()->firstOrFail();
+            }
+            $fecha = now('UTC')->format('Y-m-d H:i:s.u');
+            if ($intervalo) {
+                if ($fecha < $intervalo->fecha_ingreso) {
+                    throw ValidationException::withMessages(['motivo' => 'La ubicación tiene una fecha de ingreso futura.'])->status(409);
+                }
+                DB::table('historial_lotes')->where('id', $intervalo->id)->update([
+                    'fecha_salida' => $fecha, 'motivo_salida' => $motivo, 'updated_by' => $actor->id, 'updated_at' => $fecha,
+                ]);
+                $this->auditoria->registrar('HATO', 'CERRAR_UBICACION', $actor, 'historial_lotes', $intervalo->id,
+                    ['fecha_salida' => null], ['fecha_salida' => $fecha, 'motivo_salida' => $motivo]);
+            }
+            DB::table('animales')->where('id', $actual->id)->update([
+                'estado' => 'BAJA', 'deleted_by' => $actor->id, 'deleted_at' => $fecha,
+                'updated_by' => $actor->id, 'updated_at' => $fecha,
+            ]);
+            $this->auditoria->registrar('HATO', 'BAJA', $actor, 'animales', $actual->id,
+                ['estado' => 'ACTIVO'], ['estado' => 'BAJA', 'motivo' => $motivo]);
         }, 3);
     }
 
@@ -91,33 +131,11 @@ class Hato
         }
 
         $hoy = now('America/Tegucigalpa')->startOfDay();
-        $edad = $hoy->diff(new \DateTimeImmutable($datos['fecha_nacimiento'], $hoy->timezone));
+        $edad = (new \DateTimeImmutable($datos['fecha_nacimiento'], $hoy->timezone))->diff($hoy);
         $meses = $edad->y * 12 + $edad->m;
         if ($meses < $categoria->edad_minima_meses ||
             ($categoria->edad_maxima_meses !== null && $meses >= $categoria->edad_maxima_meses)) {
             throw ValidationException::withMessages(['categoria_animal_id' => "La categoría no corresponde a la edad actual ($meses meses cumplidos)."]);
-        }
-    }
-
-    private function validarProgenitores(array $datos): void
-    {
-        // Solo se admiten altas. Cada vínculo apunta a un animal que ya existía antes de insertar la cría.
-        $ids = array_filter([$datos['madre_id'] ?? null, $datos['padre_id'] ?? null]);
-        if (! $ids) {
-            return;
-        }
-        $padres = Animal::whereKey($ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-        foreach (['madre_id' => 'H', 'padre_id' => 'M'] as $campo => $sexo) {
-            if (empty($datos[$campo])) {
-                continue;
-            }
-            $padre = $padres->get($datos[$campo]);
-            if (! $padre || $padre->sexo !== $sexo) {
-                throw ValidationException::withMessages([$campo => 'Selecciona una madre hembra y un padre macho cuando se conozcan.']);
-            }
-            if ($padre->fecha_nacimiento && ! empty($datos['fecha_nacimiento']) && $padre->fecha_nacimiento >= $datos['fecha_nacimiento']) {
-                throw ValidationException::withMessages([$campo => 'Los progenitores deben haber nacido antes que la cría.']);
-            }
         }
     }
 }

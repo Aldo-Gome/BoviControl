@@ -1,13 +1,36 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AnimalController;
 use App\Http\Controllers\Api\V1\AutenticacionController;
+use App\Http\Controllers\Api\V1\CatalogoHatoController;
 use App\Http\Controllers\Api\V1\UsuarioController;
+use App\Models\Animal;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('/', fn () => response()->json(['data' => ['version' => 'v1']]))->name('version');
     Route::post('/login', [AutenticacionController::class, 'login'])->middleware('throttle:api-login')->name('login');
+
+    Route::middleware(['api.privada', 'can:registrar,'.Animal::class])->group(function () {
+        Route::controller(AnimalController::class)->prefix('animales')->name('animales.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{animal}', 'show')->whereNumber('animal')->name('show');
+            Route::patch('/{animal}', 'update')->whereNumber('animal')->can('corregir', Animal::class)->name('update');
+            Route::delete('/{animal}', 'destroy')->whereNumber('animal')->can('baja', Animal::class)->name('destroy');
+        });
+
+        Route::controller(CatalogoHatoController::class)->prefix('catalogos/{tipo}')->name('catalogos.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+            Route::middleware('can:catalogos,'.Animal::class)->group(function () {
+                Route::post('/', 'store')->name('store');
+                Route::patch('/{id}', 'update')->whereNumber('id')->name('update');
+                Route::delete('/{id}', 'destroy')->whereNumber('id')->name('destroy');
+            });
+        });
+    });
 
     Route::middleware(['api.privada', 'can:sesionPropia,'.User::class])->group(function () {
         Route::get('/me', [AutenticacionController::class, 'me'])->name('me');

@@ -8,15 +8,17 @@ class AnimalRequest extends FormRequest
 {
     public function rules(): array
     {
-        $id = ['required', 'integer', 'min:1'];
+        $alta = $this->isMethod('post');
+        $presencia = $alta ? 'required' : 'sometimes';
+        $id = [$presencia, 'integer', 'min:1'];
 
         return [
-            'arete' => ['required', 'string', 'max:40', 'unique:animales,arete'],
+            'arete' => $alta ? ['required', 'string', 'max:40', 'unique:animales,arete'] : ['missing'],
             'alias' => ['nullable', 'string', 'max:80'],
             'raza_id' => $id,
             'categoria_animal_id' => $id,
             'proposito_productivo_id' => $id,
-            'sexo' => ['required', 'in:H,M'],
+            'sexo' => [$presencia, 'in:H,M'],
             'fecha_nacimiento' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01', 'before_or_equal:'.now('America/Tegucigalpa')->toDateString()],
             'peso_inicial_kg' => ['nullable', 'regex:/^\d{1,12}(\.\d{1,6})?$/D', 'numeric', 'gt:0'],
             'madre_id' => ['nullable', 'integer', 'min:1'],
@@ -29,6 +31,7 @@ class AnimalRequest extends FormRequest
         return [
             'arete.unique' => 'El arete ya está registrado y no puede reutilizarse.',
             'arete.required' => 'Indica el arete del animal.',
+            'arete.missing' => 'El arete es permanente y no puede editarse.',
             'fecha_nacimiento.*' => 'Indica una fecha de nacimiento válida que no sea futura.',
             'peso_inicial_kg.*' => 'El peso debe ser positivo, con hasta 12 enteros y 6 decimales.',
             'required' => 'Completa el sexo y los tres catálogos del animal.',

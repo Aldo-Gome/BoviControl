@@ -1,8 +1,8 @@
 # Plan de implementación
 
-## Tarea vigente · 10 · animales y catálogos en Blade y API
+## Tarea vigente · 11 · colección inicial de Postman
 
-La decisión del 12 de diciembre de 2026 exige entregar cada módulo en Blade SSR y API REST. Tras revisar 9b, delimitar el siguiente avance del hato según el [plan de API](API.md). Completar las operaciones permitidas de catálogos y animales en ambos canales. Compartir consultas, filtros y paginación. Preservar aretes, validar genealogía bajo bloqueo y auditar toda baja con motivo y cierre de ubicación. No avanzar a potreros hasta validar el hato y la colección de la etapa 11.
+Tras la revisión y el commit del usuario de la etapa 10, preparar en `postman/` la colección **BoviControl API - ISC305**, la plantilla de entorno y las instrucciones del [plan de API](API.md). Cubrir acceso, usuarios, roles, animales y los tres catálogos. Importar en limpio y comprobar permisos, errores, ejemplos y ausencia de secretos. Antes de ejecutar escrituras definir cómo aislar y revertir las solicitudes en pruebas. Las transacciones de PHPUnit no abarcan clientes HTTP externos. No avanzar a potreros hasta validar la colección y cerrar los módulos previos.
 
 Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas de aceptación y resultado esperado. Al terminar un avance, registrar resultados y pendientes y proponer un commit independiente para que el usuario lo realice. La revisión documental y las entregas parciales no equivalen al cierre del módulo.
 
@@ -13,7 +13,7 @@ Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas
 | 6–8 | Compartir autenticación, corregir origen y revocar tokens | Validado con rutas temporales y 34 pruebas de la suite. [Resultados y alcance](PROYECTO.md) |
 | 9a | Publicar login, perfil y logout | Cumplido. Flujo HTTP con Bearer real, expiración, errores, límites y auditoría. V03 continúa en 9b |
 | 9b | Usuarios y roles | Validado en Blade y API. V03 cubierto por pruebas automatizadas de alta inicial, último administrador, revocación, permisos y auditoría. [Resultados](PROYECTO.md) |
-| 10 | Completar CRUD de animales y catálogos en ambos canales | Validar trazabilidad, edición de genealogía sin ciclos, búsqueda, filtros y paginación |
+| 10 | CRUD de animales y catálogos en ambos canales | Validado en Blade y API con 53 pruebas de la suite. Incluye filtros, paginación, ciclos, baja, ubicación y reversión por fallo de auditoría. [Resultados](PROYECTO.md) |
 | 11 | Consolidar la colección inicial de Postman | Importar y ejecutar los casos documentados de acceso, usuarios, roles y hato sin secretos exportados |
 | 12 | Potreros y lotes | Iniciar únicamente tras validar 4–11 y cerrar los módulos previos |
 
@@ -39,7 +39,7 @@ Para reproducir la instalación, configurar la conexión local con credenciales 
 
 Se implementaron el alta inicial por Artisan, acceso Blade, administración de usuarios por rol, revocación de sesiones y auditoría. Ver [entorno, alta y pruebas](PROYECTO.md). Para repetir `php vendor/bin/phpunit`, preparar primero `bovicontrol_testing` con las migraciones y catálogos. Las pruebas revierten sus datos.
 
-## Avance web validado · catálogos y registro de animales
+## Antecedente web · catálogos y registro de animales
 
 Se implementaron los tres catálogos, el alta con progenitores opcionales y la consulta del hato. La suite pasó con 17 pruebas, incluido V02. Ver [alcance, permisos y resultados](PROYECTO.md).
 
