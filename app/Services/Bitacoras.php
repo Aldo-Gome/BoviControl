@@ -7,6 +7,7 @@ use App\Models\Animal;
 use App\Models\Bitacora;
 use App\Models\Insumo;
 use App\Models\Lote;
+use App\Models\MovimientoInventario;
 use App\Models\TipoEventoSanitario;
 use App\Models\User;
 use Brick\Math\BigDecimal;
@@ -135,6 +136,61 @@ class Bitacoras
 
             return $bitacora;
         }, 3);
+    }
+
+    public function anular(User $actor, TipoBitacora $tipo, int $id, string $motivo): Bitacora
+    {
+        return DB::transaction(function () use ($actor, $tipo, $id, $motivo) {
+            $this->autorizar($actor, 'administrar');
+            $bitacora = $tipo->consulta()->lockForUpdate()->findOrFail($id);
+            if ($bitacora->estado !== 'CONFIRMADA') {
+                $this->conflicto('estado', 'Solo se puede anular una bitácora confirmada.');
+            }
+
+            $detalles = $this->filas($tipo, $bitacora)->sharedLock()->get()->keyBy('id');
+            $consumos = $detalles->whereNotNull('insumo_id');
+            $insumos = Insumo::withTrashed()->whereKey($consumos->pluck('insumo_id')->unique()->all())
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $salidas = $this->salidasParaAnular($tipo, $detalles);
+
+            $reversos = [];
+            foreach ($salidas as $salida) {
+                $reversos[] = $this->bodega->restituirConsumo($actor, $insumos->get($salida->insumo_id), $salida, $motivo)->id;
+            }
+
+            $cambios = [
+                'estado' => 'ANULADA', 'anulado_at' => now('UTC')->format('Y-m-d H:i:s.u'),
+                'anulado_by' => $actor->id, 'motivo_anulacion' => $motivo,
+            ];
+            $bitacora->forceFill($cambios + ['updated_by' => $actor->id])->save();
+            $this->auditoria->registrar(strtoupper($tipo->value), 'ANULAR', $actor, $tipo->cabecera(), $bitacora->id,
+                ['estado' => 'CONFIRMADA'], $cambios + ['reversos' => $reversos]);
+
+            return $bitacora;
+        }, 3);
+    }
+
+    private function salidasParaAnular(TipoBitacora $tipo, Collection $detalles): Collection
+    {
+        $alimentacion = $tipo === TipoBitacora::Alimentacion;
+        $campo = $alimentacion ? 'detalle_alimentacion_id' : 'detalle_sanidad_id';
+        $magnitud = $alimentacion ? 'cantidad' : 'dosis';
+        $salidas = MovimientoInventario::whereIn($campo, $detalles->keys())->orderBy('id')->sharedLock()->get();
+        if ($detalles->isEmpty() || $salidas->count() !== $detalles->whereNotNull('insumo_id')->count()) {
+            $this->conflicto('detalles', 'El libro no coincide con los consumos de la bitácora.');
+        }
+        foreach ($salidas as $salida) {
+            $detalle = $detalles->get($salida->$campo);
+            if ($salida->origen !== strtoupper($tipo->value) || $salida->sentido !== 'SALIDA'
+                || $salida->insumo_id !== $detalle->insumo_id || $salida->cantidad !== $detalle->$magnitud) {
+                $this->conflicto('detalles', 'El libro no coincide con los consumos de la bitácora.');
+            }
+        }
+        if (MovimientoInventario::whereIn('reversa_de_id', $salidas->modelKeys())->sharedLock()->first(['id'])) {
+            $this->conflicto('detalles', 'Alguna salida ya tiene una contrapartida.');
+        }
+
+        return $salidas;
     }
 
     private function normalizar(TipoBitacora $tipo, array $detalles, string $dia): array

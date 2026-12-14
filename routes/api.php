@@ -24,6 +24,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/bitacoras/{tipo}', 'store')->name('bitacoras.store');
         Route::put('/bitacoras/{tipo}/{id}', 'update')->whereNumber('id')->name('bitacoras.update');
         Route::post('/bitacoras/{tipo}/{id}/confirmar', 'confirmar')->whereNumber('id')->name('bitacoras.confirmar');
+        Route::post('/bitacoras/{tipo}/{id}/anular', 'anular')->whereNumber('id')
+            ->can('administrar', Bitacora::class)->name('bitacoras.anular');
         Route::get('/eventos-sanitarios', 'eventos')->name('eventos-sanitarios.index');
         Route::get('/eventos-sanitarios/{evento}', 'evento')->whereNumber('evento')->name('eventos-sanitarios.show');
         Route::post('/eventos-sanitarios', 'crearEvento')->can('administrar', Bitacora::class)->name('eventos-sanitarios.store');

@@ -1,8 +1,8 @@
 # Plan de implementación
 
-## Tarea vigente · anulación de bitácoras
+## Tarea vigente · primer avance de producción lechera
 
-Tras la revisión y el commit de 14a, implementar la anulación de bitácoras confirmadas de alimentación y sanidad en Blade y API. Exigir permiso de administrador y motivo, bloquear cabecera e insumos, conservar detalles y generar un reverso por salida. Probar doble anulación, restitución exacta de saldos, atención sin consumo y fallo intermedio. Completar V06 con anulación y actualizar Postman antes de continuar a producción lechera.
+Tras la revisión y el commit de la etapa 14b, delimitar el primer avance de producción lechera según el Word y el esquema físico. Presentar el alcance en Blade, API y Postman y las pruebas de pertenencia a lote, elegibilidad del animal, turnos y unicidad. Coordinar con el historial de lotes y conservar la trazabilidad que necesitará facturación.
 
 Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas de aceptación y resultado esperado. Al terminar un avance, registrar resultados y pendientes y proponer un commit independiente para que el usuario lo realice. La revisión documental y las entregas parciales no equivalen al cierre del módulo.
 
@@ -19,7 +19,7 @@ Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas
 | 13a | Bodega e insumos, primer avance | Catálogos, ficha, apertura, compras, ajustes y libro verificados en Blade y API. V05 aprobado |
 | 13b | Reversos de bodega | Validado en Blade, API y Postman. Se conservan originales, contrapartidas y conciliación del saldo. |
 | 14a | Bitácoras y confirmaciones | Blade, API y Postman. Confirmación única y rollback de V06 comprobados. V07 aprobado |
-| 14b | Anulación de bitácoras | Pendiente. Completar V06 con contrapartidas antes de producción lechera |
+| 14b | Anulación de bitácoras | Validada en Blade, API y Postman. V06 completo con contrapartidas exactas y rollback. |
 
 ## Criterios de cierre por módulo
 

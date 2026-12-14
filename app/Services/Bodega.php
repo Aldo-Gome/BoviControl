@@ -154,13 +154,31 @@ class Bodega
                 $this->conflicto('movimiento', 'El asiento ya tiene un reverso.');
             }
 
-            return $this->asentar($actor, $actual, [
-                'sentido' => $original->sentido === 'ENTRADA' ? 'SALIDA' : 'ENTRADA',
-                'cantidad' => $original->cantidad, 'costo_unitario' => $original->costo_unitario,
-                'origen' => 'REVERSO', 'reversa_de_id' => $original->id,
-                'clave_operacion' => $datos['clave_operacion'], 'observacion' => $datos['motivo'],
-            ]);
+            return $this->contrapartida($actor, $actual, $original, $datos['motivo'], $datos['clave_operacion']);
         }, 3);
+    }
+
+    // La anulación bloquea el insumo y valida el vínculo con su bitácora antes de restituirlo.
+    public function restituirConsumo(User $actor, Insumo $insumo, MovimientoInventario $salida, string $motivo): MovimientoInventario
+    {
+        if (! $insumo->estado || $insumo->trashed()) {
+            $antes = $insumo->only(['estado', 'deleted_at', 'deleted_by']);
+            $insumo->forceFill(['estado' => true, 'deleted_at' => null, 'deleted_by' => null, 'updated_by' => $actor->id])->save();
+            $this->auditoria->registrar('BODEGA', 'REACTIVAR_POR_RESTITUCION', $actor, 'insumos',
+                $insumo->id, $antes, $insumo->only(['estado', 'deleted_at', 'deleted_by']) + ['reversa_de_id' => $salida->id]);
+        }
+
+        return $this->contrapartida($actor, $insumo, $salida, $motivo, (string) Str::uuid());
+    }
+
+    private function contrapartida(User $actor, Insumo $insumo, MovimientoInventario $original, string $motivo, string $clave): MovimientoInventario
+    {
+        return $this->asentar($actor, $insumo, [
+            'sentido' => $original->sentido === 'ENTRADA' ? 'SALIDA' : 'ENTRADA',
+            'cantidad' => $original->cantidad, 'costo_unitario' => $original->costo_unitario,
+            'origen' => 'REVERSO', 'reversa_de_id' => $original->id,
+            'clave_operacion' => $clave, 'observacion' => $motivo,
+        ]);
     }
 
     private function bloquearInsumoActivo(Insumo $insumo): Insumo

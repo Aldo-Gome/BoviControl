@@ -16,6 +16,9 @@ class BitacoraResource extends JsonResource
         return $this->resource->only(['id', 'estado', 'observacion']) + [
             'fecha' => $fecha->toISOString(),
             'fecha_local' => $fecha->setTimezone(Bitacoras::ZONA)->format('Y-m-d\TH:i:s'),
+            'anulado_at' => $this->when($this->estado === 'ANULADA', fn () => CarbonImmutable::parse($this->anulado_at, 'UTC')->toISOString()),
+            'anulado_by' => $this->when($this->estado === 'ANULADA', $this->anulado_by),
+            'motivo_anulacion' => $this->when($this->estado === 'ANULADA', $this->motivo_anulacion),
             'lote_id' => $this->when(array_key_exists('lote_id', $this->resource->getAttributes()), $this->lote_id),
             'tipo_evento_sanitario_id' => $this->when(array_key_exists('tipo_evento_sanitario_id', $this->resource->getAttributes()), $this->tipo_evento_sanitario_id),
             'detalles' => $this->whenLoaded('detalle', fn () => $this->resource->getRelation('detalle')->map(

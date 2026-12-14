@@ -18,6 +18,23 @@
                 @endif
             </div>
         @endif
+        @if($bitacora->estado === 'ANULADA')
+            <p>Anulada el {{ \Carbon\CarbonImmutable::parse($bitacora->anulado_at, 'UTC')->setTimezone(App\Services\Bitacoras::ZONA)->format('d/m/Y H:i:s') }} (hora de la finca).</p>
+            <p>Motivo de anulación: {{ $bitacora->motivo_anulacion }}</p>
+        @endif
+        @can('administrar', App\Models\Bitacora::class)
+            @if($bitacora->estado === 'CONFIRMADA')
+                <details @if($errors->has('motivo')) open @endif>
+                    <summary>Anular bitácora confirmada</summary>
+                    <p>Se conservarán los detalles y se devolverán a bodega las cantidades consumidas.</p>
+                    <form method="post" class="acciones" action="{{ route('bitacoras.anular', [$tipo, $bitacora->id]) }}">
+                        @csrf
+                        <label>Motivo de anulación<input name="motivo" required maxlength="255" value="{{ old('motivo') }}"></label>
+                        <button>Anular bitácora</button>
+                    </form>
+                </details>
+            @endif
+        @endcan
     </section>
     <section>
         <h2>Detalles</h2>

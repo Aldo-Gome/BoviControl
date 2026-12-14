@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\TipoBitacora;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\AnularBitacoraRequest;
 use App\Http\Requests\BitacoraRequest;
 use App\Http\Requests\ConfirmarBitacoraRequest;
 use App\Http\Requests\EventoSanitarioRequest;
@@ -46,6 +47,11 @@ class BitacoraController extends Controller
     public function confirmar(ConfirmarBitacoraRequest $request, TipoBitacora $tipo, int $id): BitacoraResource
     {
         return $this->recurso($tipo, $this->bitacoras->confirmar($request->user(), $tipo, $id, $request->validated('clave_confirmacion')));
+    }
+
+    public function anular(AnularBitacoraRequest $request, TipoBitacora $tipo, int $id): BitacoraResource
+    {
+        return $this->recurso($tipo, $this->bitacoras->anular($request->user(), $tipo, $id, $request->validated('motivo')));
     }
 
     public function eventos(): AnonymousResourceCollection

@@ -16,7 +16,14 @@ Se validaron la instalación basal (`8b61485`), el acceso web con auditoría (`0
 
 Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores separados y una sola implementación de las reglas de negocio. La web conserva sesiones y CSRF. La API usará Bearer bajo `/api/v1/`. Eloquent, Form Requests, Policies, consultas y servicios serán comunes. Blade y los API Resources determinarán la presentación.
 
-**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. Los reversos de bodega quedaron en `55d0183`. El primer avance de alimentación y sanidad queda listo para revisar. Sigue la anulación de bitácoras confirmadas.
+**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. Los reversos de bodega quedaron en `55d0183`. El primer avance de alimentación y sanidad quedó en `3c8f288`. La anulación queda lista para revisión. Sigue producción lechera.
+
+### Alimentación y sanidad · anulación
+
+- Un administrador puede anular bitácoras confirmadas en Blade y API con un motivo. El proceso conserva los detalles y las salidas originales. Cada salida recibe una entrada con el mismo insumo, cantidad y costo. Una atención sin insumo no genera asiento.
+- Si el consumo había agotado un insumo que luego se dio de baja o quedó inactivo, la restitución reactiva la misma ficha y audita el cambio. El estado de la bitácora, la restitución, la reactivación cuando corresponde y la auditoría se confirman juntos.
+- Pasaron 77 pruebas y 1269 aserciones de PHPUnit. V06 completó confirmación única, rollback en el segundo asiento y anulación con conciliación exacta. También se probó rollback al fallar la segunda contrapartida, doble anulación, autorización y conservación de detalles. Las pruebas de esta etapa fueron secuenciales.
+- Newman pasó 42 solicitudes y 111 aserciones de bitácoras. Los grupos de bodega y regresión conservaron sus 33 solicitudes con 92 aserciones y 72 solicitudes con 204 aserciones. Se comprobaron las 53 definiciones de rutas Laravel. En `bovicontrol_testing` se conservaron los conteos mediante rollback.
 
 ### Alimentación y sanidad · primer avance
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\TipoBitacora;
+use App\Http\Requests\AnularBitacoraRequest;
 use App\Http\Requests\BitacoraRequest;
 use App\Http\Requests\ConfirmarBitacoraRequest;
 use App\Http\Requests\EventoSanitarioRequest;
@@ -81,6 +82,13 @@ class BitacoraController extends Controller
         $this->bitacoras->confirmar($request->user(), $tipo, $id, $request->validated('clave_confirmacion'));
 
         return redirect()->route('bitacoras.show', [$tipo, $id])->with('mensaje', 'Bitácora confirmada.');
+    }
+
+    public function anular(AnularBitacoraRequest $request, TipoBitacora $tipo, int $id): RedirectResponse
+    {
+        $this->bitacoras->anular($request->user(), $tipo, $id, $request->validated('motivo'));
+
+        return redirect()->route('bitacoras.show', [$tipo, $id])->with('mensaje', 'Bitácora anulada.');
     }
 
     public function eventos(): View

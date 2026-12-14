@@ -1,6 +1,6 @@
 # Infraestructura REST y Sanctum
 
-Estado del 13 de diciembre de 2026. Implementación verificada hasta la confirmación de alimentación y sanidad. Las dos carreras de V04 se comprobaron en MySQL aislado. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
+Estado del 13 de diciembre de 2026. Implementación verificada hasta la anulación de alimentación y sanidad. Las dos carreras de V04 se comprobaron en MySQL aislado. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
 
 ## 4–5 · Infraestructura implementada
 
@@ -127,7 +127,7 @@ Además de 401, 403 y 429, se espera 404 para recursos ausentes, tipos desconoci
 
 ## 11 · Colección de Postman validada con Newman
 
-La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 52 rutas Laravel publicadas, once carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
+La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 53 rutas Laravel publicadas, once carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
 
 El flujo captura el Bearer en memoria, usa una segunda cuenta para revocaciones y comprueba que el token cerrado deja de funcionar. Incluye 200, 201, 204, 401, 403, 404, 409, 422 y 429. Los siete intentos de login se ejecutan en orden dentro de la misma ventana. El límite de 60 solicitudes protegidas se verifica en PHPUnit. Agregar a cada módulo sus casos antes del cierre. Ver [resultados y límites de la validación](PROYECTO.md).
 
@@ -196,4 +196,12 @@ El tipo es `alimentacion` o `sanidad`. Enviar `fecha` local de Tegucigalpa en fo
 
 Confirmar exige al menos un detalle. Alimentación comprueba pertenencia al lote durante el intervalo `[ingreso, salida)` de la fecha de suministro. El stock se evalúa sumando los consumos del mismo insumo. El estado, los asientos, el saldo y la auditoría se confirman en una transacción. Un segundo intento sobre la misma bitácora recibe 409 y conserva el libro; también reciben 409 la edición de una confirmada, la ubicación incompatible y las existencias insuficientes. Las validaciones de entrada devuelven 422.
 
-Ejecutar `node postman/validar.cjs --bitacoras` para comprobar el flujo. La anulación con contrapartidas pertenece al siguiente avance.
+Ejecutar `node postman/validar.cjs --bitacoras` para comprobar el flujo. El mismo grupo incluye la anulación de bitácoras confirmadas.
+
+## 14b · Anulación de bitácoras confirmadas
+
+`POST /api/v1/bitacoras/{tipo}/{id}/anular` requiere Bearer de administrador. Enviar `motivo` de hasta 255 caracteres. Devuelve 200 con estado `ANULADA`, fecha UTC `anulado_at`, responsable `anulado_by`, `motivo_anulacion` y detalles originales.
+
+Cada salida recibe una entrada `REVERSO` con misma cantidad y costo histórico. Su campo `reversa_de_id` identifica la salida. Las atenciones sin consumo no agregan asientos. Si un insumo consumido se desactivó o se dio de baja tras agotarse, la devolución de stock reactiva su ficha original con auditoría. Bodega, la bitácora y la auditoría se actualizan dentro de la misma transacción.
+
+Una segunda anulación o un borrador reciben 409. También devuelve 409 si faltan salidas trazables, ya hay contrapartidas o el saldo superaría el rango del inventario. Motivo inválido devuelve 422 y acceso sin permiso devuelve 403. La bitácora anulada queda disponible para consulta.
