@@ -4953,7 +4953,697 @@
       ]
     },
     {
-      "name": "11 · Cierre de sesión",
+      "name": "11 · Producción lechera",
+      "item": [
+        {
+          "name": "Preparar raza para leche",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/catalogos/razas",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Leche {{usuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('fecha_lch', new Date(Date.now() + 86400000).toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('raza_lch', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preparar categoría para leche",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/catalogos/categorias_animales",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Leche {{usuario}}\",\n  \"sexo_aplicable\": \"AMBOS\",\n  \"edad_minima_meses\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('categoria_lch', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preparar propósito para leche",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/catalogos/propositos_productivos",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Leche {{usuario}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('proposito_lch', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar vaca para leche",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/animales",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"arete\": \"LCH-H-{{usuario}}\",\n  \"sexo\": \"H\",\n  \"raza_id\": \"{{raza_lch}}\",\n  \"categoria_animal_id\": \"{{categoria_lch}}\",\n  \"proposito_productivo_id\": \"{{proposito_lch}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('vaca_lch', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar macho para rechazo de ordeño",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/animales",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"arete\": \"LCH-M-{{usuario}}\",\n  \"sexo\": \"M\",\n  \"raza_id\": \"{{raza_lch}}\",\n  \"categoria_animal_id\": \"{{categoria_lch}}\",\n  \"proposito_productivo_id\": \"{{proposito_lch}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('macho_lch', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear lote para leche",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/lotes",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Lote leche {{usuario}}\",\n  \"capacidad\": 5,\n  \"tipo\": \"POTRERO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('lote_lch', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ingresar vaca al lote de leche",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/animales/{{vaca_lch}}/ubicaciones",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lote_id\": \"{{lote_lch}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ingresar macho al lote de leche",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/animales/{{macho_lch}}/ubicaciones",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lote_id\": \"{{lote_lch}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar macho en entrega de leche",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/entregas-leche",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha\": \"{{fecha_lch}}\",\n  \"lote_id\": \"{{lote_lch}}\",\n  \"turno\": \"AM\",\n  \"detalles\": [\n    {\n      \"animal_id\": \"{{macho_lch}}\",\n      \"litros_producidos\": \"10.000000\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear borrador vacío de leche",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/entregas-leche",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha\": \"{{fecha_lch}}\",\n  \"lote_id\": \"{{lote_lch}}\",\n  \"turno\": \"AM\",\n  \"detalles\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('entrega_lch', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar confirmación de entrega vacía (V08)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/entregas-leche/{{entrega_lch}}/confirmar",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave_confirmacion\": \"11111111-1111-4111-8111-111111111111\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar borrador de leche con vaca",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/entregas-leche/{{entrega_lch}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha\": \"{{fecha_lch}}\",\n  \"lote_id\": \"{{lote_lch}}\",\n  \"turno\": \"AM\",\n  \"detalles\": [\n    {\n      \"animal_id\": \"{{vaca_lch}}\",\n      \"litros_producidos\": \"12.500000\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Producción calculada', () => pm.expect(pm.response.json().data.produccion).to.eql('12.500000'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar entrega vigente duplicada",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/entregas-leche",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha\": \"{{fecha_lch}}\",\n  \"lote_id\": \"{{lote_lch}}\",\n  \"turno\": \"AM\",\n  \"detalles\": [\n    {\n      \"animal_id\": \"{{vaca_lch}}\",\n      \"litros_producidos\": \"5.000000\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmar entrega de leche",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/entregas-leche/{{entrega_lch}}/confirmar",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave_confirmacion\": \"22222222-2222-4222-8222-222222222222\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Estado CONFIRMADA', () => pm.expect(pm.response.json().data.estado).to.eql('CONFIRMADA'));",
+                  "pm.test('Disponibilidad inicial', () => pm.expect(pm.response.json().data.litros_disponibles).to.eql('12.500000'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar doble confirmación de leche",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/entregas-leche/{{entrega_lch}}/confirmar",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave_confirmacion\": \"33333333-3333-4333-8333-333333333333\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar edición de entrega confirmada",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/entregas-leche/{{entrega_lch}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha\": \"{{fecha_lch}}\",\n  \"lote_id\": \"{{lote_lch}}\",\n  \"turno\": \"AM\",\n  \"detalles\": [\n    {\n      \"animal_id\": \"{{vaca_lch}}\",\n      \"litros_producidos\": \"8.000000\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar entregas de leche confirmadas",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/entregas-leche?turno=AM&estado=CONFIRMADA",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Incluye entrega', () => pm.expect(pm.response.json().data.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar detalle de entrega de leche",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/entregas-leche/{{entrega_lch}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Incluye detalle', () => pm.expect(pm.response.json().data.detalles.length).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Entrega de leche inexistente",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/entregas-leche/999999",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12 · Cierre de sesión",
       "item": [
         {
           "name": "Cerrar sesión administrativa",

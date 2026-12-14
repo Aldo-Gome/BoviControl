@@ -1,6 +1,6 @@
 # Infraestructura REST y Sanctum
 
-Estado del 13 de diciembre de 2026. Implementación verificada hasta la anulación de alimentación y sanidad. Las dos carreras de V04 se comprobaron en MySQL aislado. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
+Estado del 13 de diciembre de 2026. Implementación verificada hasta el primer avance de producción lechera. Las dos carreras de V04 se comprobaron en MySQL aislado. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
 
 ## 4–5 · Infraestructura implementada
 
@@ -127,7 +127,7 @@ Además de 401, 403 y 429, se espera 404 para recursos ausentes, tipos desconoci
 
 ## 11 · Colección de Postman validada con Newman
 
-La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 53 rutas Laravel publicadas, once carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
+La [colección BoviControl API - ISC305](../postman/BoviControl.postman_collection.json) incluye las 58 rutas Laravel publicadas, doce carpetas y 12 ejemplos ficticios. Importar también la [plantilla vacía](../postman/Testing.postman_environment.json). Seguir las [instrucciones del ejecutor](../postman/README.md) para generar las variables de prueba y revertir los datos. El adaptador local agrega una cabecera de verificación al GET inicial. Esa cabecera solo existe en pruebas.
 
 El flujo captura el Bearer en memoria, usa una segunda cuenta para revocaciones y comprueba que el token cerrado deja de funcionar. Incluye 200, 201, 204, 401, 403, 404, 409, 422 y 429. Los siete intentos de login se ejecutan en orden dentro de la misma ventana. El límite de 60 solicitudes protegidas se verifica en PHPUnit. Agregar a cada módulo sus casos antes del cierre. Ver [resultados y límites de la validación](PROYECTO.md).
 
@@ -205,3 +205,19 @@ Ejecutar `node postman/validar.cjs --bitacoras` para comprobar el flujo. El mism
 Cada salida recibe una entrada `REVERSO` con misma cantidad y costo histórico. Su campo `reversa_de_id` identifica la salida. Las atenciones sin consumo no agregan asientos. Si un insumo consumido se desactivó o se dio de baja tras agotarse, la devolución de stock reactiva su ficha original con auditoría. Bodega, la bitácora y la auditoría se actualizan dentro de la misma transacción.
 
 Una segunda anulación o un borrador reciben 409. También devuelve 409 si faltan salidas trazables, ya hay contrapartidas o el saldo superaría el rango del inventario. Motivo inválido devuelve 422 y acceso sin permiso devuelve 403. La bitácora anulada queda disponible para consulta.
+
+## 15a · Producción lechera
+
+Base `/api/v1/entregas-leche`. Administrador y operador pueden consultar, registrar y editar borradores y confirmar entregas. El facturador recibe 403.
+
+| Método y ruta | Operación |
+| --- | --- |
+| GET `/entregas-leche` | 200 con listado paginado, producción y disponibilidad. Filtros `lote_id`, `turno`, `estado`, `fecha_desde`, `fecha_hasta`. |
+| POST `/entregas-leche` | 201 con Location, cabecera y detalles del borrador. |
+| GET `/entregas-leche/{entrega}` | 200 con ficha, producción, litros aplicados, disponibles y detalles por vaca. |
+| PUT `/entregas-leche/{entrega}` | 200. Sustituye cabecera y detalles del borrador. |
+| POST `/entregas-leche/{entrega}/confirmar` | 200. Recibe `clave_confirmacion` UUID y congela los detalles. |
+
+Enviar `fecha` (`AAAA-MM-DD`), `lote_id`, `turno` (`AM` o `PM`) y `detalles` con `animal_id` y `litros_producidos` decimal positivo de hasta seis decimales. El servidor evalúa la pertenencia al lote en `historial_lotes` (`[ingreso, salida)`) según los cortes configurados en `America/Tegucigalpa` (`AM` `05:00:00`, `PM` `15:00:00`). Solo se admiten vacas activas (`sexo = H`, `estado = ACTIVO`) con `fecha_nacimiento <= fecha` si se conoce.
+
+Confirmar exige al menos un detalle, revalida lote, vacas y pertenencia bajo bloqueo, y rechaza con 409 si la entrega no es borrador, si una vaca ya figura en otra entrega confirmada del mismo día y turno, o si la clave ya se utilizó. Una entrega vigente duplicada en `(lote_id, fecha, turno)` también devuelve 409. Las validaciones de entrada devuelven 422. Ejecutar `node postman/validar.cjs --leche` para comprobar el flujo en Postman.

@@ -18,6 +18,9 @@
             <a class="boton" href="{{ route('bitacoras.index', App\Enums\TipoBitacora::Alimentacion) }}">Alimentación</a>
             <a class="boton" href="{{ route('bitacoras.index', App\Enums\TipoBitacora::Sanidad) }}">Sanidad</a>
         @endcan
+        @can('operar', App\Models\EntregaLeche::class)
+            <a class="boton" href="{{ route('leche.index') }}">Producción lechera</a>
+        @endcan
         @can('administrar', App\Models\User::class)
             <a class="boton" href="{{ route('usuarios') }}">Usuarios y auditoría</a>
         @endcan

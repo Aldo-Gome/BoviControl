@@ -4,11 +4,13 @@ use App\Http\Controllers\BitacoraController;
 use App\Http\Controllers\BodegaController;
 use App\Http\Controllers\HatoController;
 use App\Http\Controllers\LoteController;
+use App\Http\Controllers\ProduccionLecheController;
 use App\Http\Controllers\SesionController;
 use App\Http\Controllers\UsuarioController;
 use App\Http\Middleware\AccesoVigente;
 use App\Models\Animal;
 use App\Models\Bitacora;
+use App\Models\EntregaLeche;
 use App\Models\Insumo;
 use App\Models\Lote;
 use App\Models\User;
@@ -20,6 +22,16 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', AccesoVigente::class])->group(function () {
+    Route::prefix('produccion-leche')->controller(ProduccionLecheController::class)->can('operar', EntregaLeche::class)->group(function () {
+        Route::get('/', 'index')->name('leche.index');
+        Route::get('/nueva', 'formulario')->name('leche.nueva');
+        Route::get('/{entrega}', 'show')->whereNumber('entrega')->name('leche.show');
+        Route::get('/{entrega}/editar', 'formulario')->whereNumber('entrega')->name('leche.editar');
+        Route::post('/', 'store')->name('leche.store');
+        Route::put('/{entrega}', 'update')->whereNumber('entrega')->name('leche.update');
+        Route::post('/{entrega}/confirmar', 'confirmar')->whereNumber('entrega')->name('leche.confirmar');
+    });
+
     Route::controller(BitacoraController::class)->can('operar', Bitacora::class)->group(function () {
         Route::get('/bitacoras/{tipo}', 'index')->name('bitacoras.index');
         Route::get('/bitacoras/{tipo}/nueva', 'formulario')->name('bitacoras.nueva');

@@ -1,0 +1,355 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Animal;
+use App\Models\EntregaLeche;
+use App\Models\Lote;
+use App\Models\User;
+use Brick\Math\BigDecimal;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+
+class ProduccionLeche
+{
+    public function __construct(private Auditoria $auditoria) {}
+
+    public function zona(): string
+    {
+        return (string) config('bovicontrol.zona', 'America/Tegucigalpa');
+    }
+
+    public function horaCorte(string $turno): string
+    {
+        return (string) config("bovicontrol.leche.cortes.$turno");
+    }
+
+    public function puntoCorteUtc(string $fecha, string $turno): string
+    {
+        return CarbonImmutable::createFromFormat('Y-m-d H:i:s', "$fecha {$this->horaCorte($turno)}", $this->zona())
+            ->utc()
+            ->format('Y-m-d H:i:s.u');
+    }
+
+    public function listar(array $filtros): LengthAwarePaginator
+    {
+        $consulta = EntregaLeche::query()->with('lote')
+            ->select('entregas_leche.*')
+            ->selectSub(
+                DB::table('detalles_entregas_leche')
+                    ->selectRaw('COALESCE(SUM(litros_producidos), 0)')
+                    ->whereColumn('entrega_leche_id', 'entregas_leche.id'),
+                'produccion_total'
+            )
+            ->selectSub(
+                DB::table('detalles_facturas')
+                    ->selectRaw('COALESCE(SUM(cantidad), 0)')
+                    ->whereColumn('entrega_leche_id', 'entregas_leche.id')
+                    ->where('tipo', 'LECHE')
+                    ->where('aplicado', 1),
+                'litros_aplicados_total'
+            );
+
+        if (isset($filtros['lote_id'])) {
+            $consulta->where('lote_id', $filtros['lote_id']);
+        }
+        if (isset($filtros['turno'])) {
+            $consulta->where('turno', $filtros['turno']);
+        }
+        if (isset($filtros['estado'])) {
+            $consulta->where('estado', $filtros['estado']);
+        }
+        if (isset($filtros['fecha_desde'])) {
+            $consulta->where('fecha', '>=', $filtros['fecha_desde']);
+        }
+        if (isset($filtros['fecha_hasta'])) {
+            $consulta->where('fecha', '<=', $filtros['fecha_hasta']);
+        }
+
+        return $consulta->orderByDesc('fecha')->orderByDesc('turno')->orderByDesc('id')
+            ->paginate(15)->appends($filtros);
+    }
+
+    public function detalle(EntregaLeche $entrega): Collection
+    {
+        return DB::table('detalles_entregas_leche')
+            ->where('entrega_leche_id', $entrega->id)
+            ->join('animales', 'animales.id', '=', 'detalles_entregas_leche.animal_id')
+            ->orderBy('detalles_entregas_leche.id')
+            ->get([
+                'detalles_entregas_leche.*',
+                'animales.arete',
+                'animales.alias',
+            ]);
+    }
+
+    /**
+     * @return array{produccion: string, litros_aplicados: string, litros_disponibles: string}
+     */
+    public function resumen(EntregaLeche $entrega): array
+    {
+        $produccion = BigDecimal::of((string) (DB::table('detalles_entregas_leche')
+            ->where('entrega_leche_id', $entrega->id)
+            ->sum('litros_producidos') ?? '0'));
+
+        $aplicados = BigDecimal::of((string) (DB::table('detalles_facturas')
+            ->where('entrega_leche_id', $entrega->id)
+            ->where('tipo', 'LECHE')
+            ->where('aplicado', 1)
+            ->sum('cantidad') ?? '0'));
+
+        return [
+            'produccion' => (string) $produccion->toScale(6),
+            'litros_aplicados' => (string) $aplicados->toScale(6),
+            'litros_disponibles' => (string) $produccion->minus($aplicados)->toScale(6),
+        ];
+    }
+
+    public function guardar(User $actor, array $datos, ?int $id = null): EntregaLeche
+    {
+        return DB::transaction(function () use ($actor, $datos, $id) {
+            $this->autorizar($actor);
+            $entrega = $id ? EntregaLeche::lockForUpdate()->findOrFail($id) : new EntregaLeche;
+            $this->exigirBorrador($entrega);
+
+            if (! Lote::whereKey($datos['lote_id'])->where('estado', 1)->sharedLock()->first(['id'])) {
+                throw ValidationException::withMessages(['lote_id' => 'Selecciona un lote activo.']);
+            }
+
+            $fecha = $datos['fecha'];
+            $turno = $datos['turno'];
+            $conflicto = EntregaLeche::where('lote_id', $datos['lote_id'])
+                ->where('fecha', $fecha)
+                ->where('turno', $turno)
+                ->where('estado', '<>', 'ANULADA')
+                ->when($id, fn ($q) => $q->where('id', '<>', $id))
+                ->sharedLock()
+                ->first(['id']);
+            if ($conflicto) {
+                $this->conflicto('turno', 'Ya existe una entrega vigente para ese lote, fecha y turno.');
+            }
+
+            $detalles = $this->normalizar((int) $datos['lote_id'], $fecha, $turno, $datos['detalles'] ?? []);
+            $campos = ['fecha', 'lote_id', 'turno', 'estado'];
+            $antes = $id ? $entrega->only($campos) + ['detalles' => $this->filas($entrega)->get()->all()] : null;
+
+            $entrega->forceFill([
+                'fecha' => $fecha,
+                'lote_id' => $datos['lote_id'],
+                'turno' => $turno,
+                'estado' => 'BORRADOR',
+                $id ? 'updated_by' : 'created_by' => $actor->id,
+            ]);
+
+            try {
+                $entrega->save();
+            } catch (UniqueConstraintViolationException) {
+                $this->conflicto('turno', 'Ya existe una entrega vigente para ese lote, fecha y turno.');
+            }
+
+            if ($id) {
+                $this->filas($entrega)->delete();
+            }
+
+            $ahora = now('UTC')->format('Y-m-d H:i:s.u');
+            foreach ($detalles as $detalle) {
+                DB::table('detalles_entregas_leche')->insert($detalle + [
+                    'entrega_leche_id' => $entrega->id,
+                    'created_at' => $ahora,
+                    'updated_at' => $ahora,
+                ]);
+            }
+
+            $this->auditoria->registrar(
+                'LECHE',
+                $id ? 'EDITAR_BORRADOR' : 'CREAR_BORRADOR',
+                $actor,
+                'entregas_leche',
+                $entrega->id,
+                $antes,
+                $entrega->only($campos) + ['detalles' => $detalles]
+            );
+
+            return $entrega->load('lote');
+        }, 3);
+    }
+
+    public function confirmar(User $actor, int $id, string $clave): EntregaLeche
+    {
+        return DB::transaction(function () use ($actor, $id, $clave) {
+            $this->autorizar($actor);
+            $entrega = EntregaLeche::lockForUpdate()->findOrFail($id);
+            $this->exigirBorrador($entrega);
+
+            if (! Lote::whereKey($entrega->lote_id)->where('estado', 1)->sharedLock()->first(['id'])) {
+                $this->conflicto('lote_id', 'El lote dejó de estar activo.');
+            }
+
+            $detalles = $this->filas($entrega)->sharedLock()->get();
+            if ($detalles->isEmpty()) {
+                $this->conflicto('detalles', 'Agrega al menos un detalle antes de confirmar.');
+            }
+
+            $this->validarAnimalesConfirmacion($entrega, $detalles);
+
+            try {
+                $entrega->forceFill([
+                    'estado' => 'CONFIRMADA',
+                    'clave_confirmacion' => strtolower($clave),
+                    'updated_by' => $actor->id,
+                ])->save();
+            } catch (UniqueConstraintViolationException) {
+                $this->conflicto('clave_confirmacion', 'La clave ya fue utilizada para confirmar otra entrega.');
+            }
+
+            $produccion = $detalles->reduce(
+                fn (BigDecimal $suma, $fila) => $suma->plus($fila->litros_producidos),
+                BigDecimal::zero()
+            );
+
+            $this->auditoria->registrar(
+                'LECHE',
+                'CONFIRMAR',
+                $actor,
+                'entregas_leche',
+                $entrega->id,
+                ['estado' => 'BORRADOR'],
+                [
+                    'estado' => 'CONFIRMADA',
+                    'clave_confirmacion' => $entrega->clave_confirmacion,
+                    'produccion' => (string) $produccion->toScale(6),
+                ]
+            );
+
+            return $entrega->load('lote');
+        }, 3);
+    }
+
+    private function normalizar(int $loteId, string $fecha, string $turno, array $detalles): array
+    {
+        $ids = array_values(array_unique(array_column($detalles, 'animal_id')));
+        $animales = Animal::whereKey($ids)->where('estado', 'ACTIVO')->get()->keyBy('id');
+        $corte = $this->puntoCorteUtc($fecha, $turno);
+        $ubicados = $ids
+            ? DB::table('historial_lotes')
+                ->where('lote_id', $loteId)
+                ->whereIn('animal_id', $ids)
+                ->where('fecha_ingreso', '<=', $corte)
+                ->where(fn ($q) => $q->whereNull('fecha_salida')->orWhere('fecha_salida', '>', $corte))
+                ->sharedLock()
+                ->pluck('animal_id')
+                ->flip()
+            : collect();
+
+        $filas = [];
+        $vistos = [];
+        foreach ($detalles as $i => $detalle) {
+            $animalId = (int) $detalle['animal_id'];
+            if (isset($vistos[$animalId])) {
+                throw ValidationException::withMessages(["detalles.$i.animal_id" => 'La vaca ya figura en esta entrega.']);
+            }
+            $vistos[$animalId] = true;
+
+            $animal = $animales->get($animalId);
+            if (! $animal || $animal->sexo !== 'H') {
+                throw ValidationException::withMessages(["detalles.$i.animal_id" => 'Selecciona una vaca activa (hembra).']);
+            }
+            if ($animal->fecha_nacimiento !== null && $animal->fecha_nacimiento > $fecha) {
+                throw ValidationException::withMessages(["detalles.$i.animal_id" => 'La fecha de nacimiento no puede ser posterior al día de ordeño.']);
+            }
+            if (! $ubicados->has($animalId)) {
+                throw ValidationException::withMessages(["detalles.$i.animal_id" => 'La vaca no pertenece al lote en el punto de corte del turno.']);
+            }
+
+            $litros = BigDecimal::of((string) $detalle['litros_producidos'])->toScale(6);
+            if (! $litros->isPositive()) {
+                throw ValidationException::withMessages(["detalles.$i.litros_producidos" => 'Los litros deben ser mayores que cero.']);
+            }
+
+            $filas[] = [
+                'animal_id' => $animalId,
+                'litros_producidos' => (string) $litros,
+            ];
+        }
+
+        return $filas;
+    }
+
+    private function validarAnimalesConfirmacion(EntregaLeche $entrega, Collection $detalles): void
+    {
+        $ids = $detalles->pluck('animal_id')->unique()->sort()->values();
+        $animales = Animal::whereKey($ids->all())
+            ->where('estado', 'ACTIVO')
+            ->where('sexo', 'H')
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+
+        if ($animales->count() !== $ids->count()) {
+            $this->conflicto('detalles', 'Una o más vacas dejaron de estar activas o no son aptas.');
+        }
+
+        foreach ($animales as $animal) {
+            if ($animal->fecha_nacimiento !== null && $animal->fecha_nacimiento > $entrega->fecha) {
+                $this->conflicto('detalles', 'Una o más vacas tienen fecha de nacimiento posterior al día de ordeño.');
+            }
+        }
+
+        $corte = $this->puntoCorteUtc($entrega->fecha, $entrega->turno);
+        $ubicados = DB::table('historial_lotes')
+            ->where('lote_id', $entrega->lote_id)
+            ->whereIn('animal_id', $ids->all())
+            ->where('fecha_ingreso', '<=', $corte)
+            ->where(fn ($q) => $q->whereNull('fecha_salida')->orWhere('fecha_salida', '>', $corte))
+            ->sharedLock()
+            ->pluck('animal_id')
+            ->unique();
+
+        if ($ubicados->count() !== $ids->count()) {
+            $this->conflicto('detalles', 'Todas las vacas deben pertenecer al lote en el punto de corte del turno.');
+        }
+
+        $duplicado = DB::table('detalles_entregas_leche as d')
+            ->join('entregas_leche as e', 'e.id', '=', 'd.entrega_leche_id')
+            ->where('e.fecha', $entrega->fecha)
+            ->where('e.turno', $entrega->turno)
+            ->where('e.estado', 'CONFIRMADA')
+            ->where('e.id', '<>', $entrega->id)
+            ->whereIn('d.animal_id', $ids->all())
+            ->sharedLock()
+            ->first(['d.animal_id', 'e.id']);
+
+        if ($duplicado) {
+            $this->conflicto('detalles', 'Una o más vacas ya fueron confirmadas en otra entrega del mismo día y turno.');
+        }
+    }
+
+    private function filas(EntregaLeche $entrega): Builder
+    {
+        return DB::table('detalles_entregas_leche')->where('entrega_leche_id', $entrega->id)->orderBy('id');
+    }
+
+    private function exigirBorrador(EntregaLeche $entrega): void
+    {
+        if ($entrega->exists && $entrega->estado !== 'BORRADOR') {
+            $this->conflicto('estado', 'Solo se puede editar o confirmar un borrador.');
+        }
+    }
+
+    private function autorizar(User $actor, string $permiso = 'operar'): void
+    {
+        Gate::forUser(User::sharedLock()->findOrFail($actor->id))->authorize($permiso, EntregaLeche::class);
+    }
+
+    private function conflicto(string $campo, string $mensaje): never
+    {
+        throw ValidationException::withMessages([$campo => $mensaje])->status(409);
+    }
+}

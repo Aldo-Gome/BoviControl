@@ -6,9 +6,11 @@ use App\Http\Controllers\Api\V1\BitacoraController;
 use App\Http\Controllers\Api\V1\BodegaController;
 use App\Http\Controllers\Api\V1\CatalogoHatoController;
 use App\Http\Controllers\Api\V1\LoteController;
+use App\Http\Controllers\Api\V1\ProduccionLecheController;
 use App\Http\Controllers\Api\V1\UsuarioController;
 use App\Models\Animal;
 use App\Models\Bitacora;
+use App\Models\EntregaLeche;
 use App\Models\Insumo;
 use App\Models\Lote;
 use App\Models\User;
@@ -17,6 +19,14 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('/', fn () => response()->json(['data' => ['version' => 'v1']]))->name('version');
     Route::post('/login', [AutenticacionController::class, 'login'])->middleware('throttle:api-login')->name('login');
+
+    Route::prefix('entregas-leche')->middleware('api.privada')->can('operar', EntregaLeche::class)->controller(ProduccionLecheController::class)->group(function () {
+        Route::get('/', 'index')->name('leche.index');
+        Route::get('/{entrega}', 'show')->whereNumber('entrega')->name('leche.show');
+        Route::post('/', 'store')->name('leche.store');
+        Route::put('/{entrega}', 'update')->whereNumber('entrega')->name('leche.update');
+        Route::post('/{entrega}/confirmar', 'confirmar')->whereNumber('entrega')->name('leche.confirmar');
+    });
 
     Route::middleware('api.privada')->can('operar', Bitacora::class)->controller(BitacoraController::class)->group(function () {
         Route::get('/bitacoras/{tipo}', 'index')->name('bitacoras.index');

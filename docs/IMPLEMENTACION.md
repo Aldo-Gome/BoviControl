@@ -1,8 +1,8 @@
 # Plan de implementación
 
-## Tarea vigente · primer avance de producción lechera
+## Tarea vigente · segundo avance de producción lechera (anulación)
 
-Tras la revisión y el commit de la etapa 14b, delimitar el primer avance de producción lechera según el Word y el esquema físico. Presentar el alcance en Blade, API y Postman y las pruebas de pertenencia a lote, elegibilidad del animal, turnos y unicidad. Coordinar con el historial de lotes y conservar la trazabilidad que necesitará facturación.
+Tras el cierre y commit del primer avance de producción lechera (15a), implementar la anulación de entregas confirmadas en Blade y API, exigiendo administrador, motivo y cero litros aplicados en `detalles_facturas`, completando así V08 antes de iniciar facturación.
 
 Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas de aceptación y resultado esperado. Al terminar un avance, registrar resultados y pendientes y proponer un commit independiente para que el usuario lo realice. La revisión documental y las entregas parciales no equivalen al cierre del módulo.
 
@@ -20,6 +20,7 @@ Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas
 | 13b | Reversos de bodega | Validado en Blade, API y Postman. Se conservan originales, contrapartidas y conciliación del saldo. |
 | 14a | Bitácoras y confirmaciones | Blade, API y Postman. Confirmación única y rollback de V06 comprobados. V07 aprobado |
 | 14b | Anulación de bitácoras | Validada en Blade, API y Postman. V06 completo con contrapartidas exactas y rollback. |
+| 15a | Producción lechera, primer avance | Borradores, consulta, disponibilidad derivada y confirmación en Blade, API y Postman. Falta anulación en 15b. |
 
 ## Criterios de cierre por módulo
 

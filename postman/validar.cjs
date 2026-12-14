@@ -10,12 +10,15 @@ async function validar() {
     const desktop = process.argv[2] === '--postman';
     const bodega = process.argv[2] === '--bodega';
     const bitacoras = process.argv[2] === '--bitacoras';
+    const leche = process.argv[2] === '--leche';
     collection.item = collection.item.filter(folder => {
         if (folder.name.endsWith('· Bodega e insumos')) return bodega;
         if (folder.name.endsWith('· Alimentación y sanidad')) return bitacoras;
-        return !(bodega || bitacoras) || folder.name.startsWith('01 ·') || folder.name.endsWith('· Cierre de sesión');
+        if (folder.name.endsWith('· Producción lechera')) return leche;
+        return !(bodega || bitacoras || leche) || folder.name.startsWith('01 ·') || folder.name.endsWith('· Cierre de sesión');
     });
-    const estados = bodega || bitacoras ? [200, 201, 204, 401, 404, 409, 422] : [200, 201, 204, 401, 403, 404, 409, 422, 429];
+    const estados = leche ? [200, 201, 401, 404, 409, 422]
+        : (bodega || bitacoras ? [200, 201, 204, 401, 404, 409, 422] : [200, 201, 204, 401, 403, 404, 409, 422, 429]);
     const clave = desktop ? process.env.BOVI_POSTMAN_CLAVE || '' : '';
     if (desktop && !/^[a-zA-Z0-9_-]{16,64}$/.test(clave)) {
         console.error('Se requiere una clave temporal de 16 a 64 caracteres alfanuméricos, guion o guion bajo.');

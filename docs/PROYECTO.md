@@ -16,7 +16,17 @@ Se validaron la instalación basal (`8b61485`), el acceso web con auditoría (`0
 
 Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores separados y una sola implementación de las reglas de negocio. La web conserva sesiones y CSRF. La API usará Bearer bajo `/api/v1/`. Eloquent, Form Requests, Policies, consultas y servicios serán comunes. Blade y los API Resources determinarán la presentación.
 
-**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. Los reversos de bodega quedaron en `55d0183`. El primer avance de alimentación y sanidad quedó en `3c8f288`. La anulación queda lista para revisión. Sigue producción lechera.
+**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. Los reversos de bodega quedaron en `55d0183`. El primer avance de alimentación y sanidad quedó en `3c8f288` y su anulación en `c2409dd`. El primer avance de producción lechera queda listo para revisión. Sigue la anulación de producción lechera.
+
+### Producción lechera · primer avance
+
+- Operadores y administradores consultan entregas, registran y editan borradores y confirman entregas en Blade (`/produccion-leche`) y API (`/api/v1/entregas-leche`). El facturador queda excluido del módulo operativo.
+- Los turnos `AM` y `PM` evalúan la pertenencia al lote en `historial_lotes` (`[fecha_ingreso, fecha_salida)`) usando los cortes configurados en `config/bovicontrol.php` (`05:00:00` y `15:00:00` en `America/Tegucigalpa`, convertidos a UTC). Se exige hembra activa (`sexo = 'H'`, `estado = 'ACTIVO'`) y `fecha_nacimiento <= fecha` cuando se conoce.
+- La producción total se deriva como suma de `detalles_entregas_leche.litros_producidos` con seis decimales exactos, y los litros disponibles restan `detalles_facturas.cantidad` donde `tipo = 'LECHE'` y `aplicado = 1`.
+- Al confirmar, el servicio bloquea la entrega, verifica el lote activo, exige al menos un detalle (V08), bloquea los animales en orden ascendente de ID, revalida elegibilidad y pertenencia en el punto de corte y rechaza vacas ya confirmadas en otra entrega del mismo día y turno (V08), guardando la clave UUID y la auditoría en la misma transacción.
+- PHPUnit pasó 82 pruebas y 1345 aserciones en `bovicontrol_testing`, cubriendo permisos, precisión decimal, límites de intervalo AM/PM, entrega vigente única, doble confirmación, disponibilidad derivada, parte aplicable de V08 y reversión ante fallo simulado de auditoría.
+- Newman pasó 25 solicitudes y 62 aserciones en `--leche` (`200, 201, 204, 401, 404, 409, 422`), además de 72/204 en regresión, 33/92 en bodega y 42/111 en bitácoras, con 58 rutas API registradas y rollback confirmado.
+- Pendiente para el segundo avance (15b): anulación de entregas confirmadas y validación de entrega ya facturada en V08. La facturación de leche y V09 corresponden al módulo de facturación.
 
 ### Alimentación y sanidad · anulación
 
