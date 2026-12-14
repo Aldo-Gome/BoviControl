@@ -2,10 +2,9 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-class UsuarioRequest extends FormRequest
+class UsuarioRequest extends CredencialesRequest
 {
     public static function alta(): array
     {
@@ -17,33 +16,27 @@ class UsuarioRequest extends FormRequest
         ];
     }
 
-    public static function claveNueva(): array
-    {
-        return ['bail', 'required', 'string', 'min:12', 'confirmed', self::limiteBcrypt()];
-    }
-
-    public static function limiteBcrypt(): \Closure
-    {
-        return static function (string $attribute, string $value, \Closure $fail): void {
-            if (strlen($value) > 72 || str_contains($value, "\0")) {
-                $fail('La contraseña debe ocupar como máximo 72 bytes y no contener caracteres nulos.');
-            }
-        };
-    }
-
     protected function prepareForValidation(): void
     {
         foreach (['username', 'email'] as $campo) {
-            if (is_string($this->input($campo))) {
-                $this->merge([$campo => strtolower(trim($this->input($campo)))]);
+            $valor = $this->getInputSource()->all()[$campo] ?? null;
+            if (is_string($valor)) {
+                $this->merge([$campo => strtolower(trim($valor))]);
             }
         }
     }
 
     public function rules(): array
     {
-        $rol = ['rol_id' => ['required', 'integer', Rule::exists('roles', 'id')->where('estado', 1)]];
+        $rol = ['integer', Rule::exists('roles', 'id')->where('estado', 1)];
+        if ($this->isMethod('post')) {
+            return self::alta() + ['rol_id' => ['required', ...$rol]];
+        }
 
-        return $rol + ($this->isMethod('post') ? self::alta() : ['estado' => ['required', 'boolean']]);
+        return [
+            'rol_id' => ['required_without:estado', ...$rol],
+            'estado' => ['required_without:rol_id', 'boolean'],
+            'password' => ['prohibited'],
+        ];
     }
 }

@@ -2,15 +2,13 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
-
-class CambiarClaveRequest extends FormRequest
+class CambiarClaveRequest extends CredencialesRequest
 {
     public function rules(): array
     {
         return [
-            'current_password' => ['bail', 'required', 'string', UsuarioRequest::limiteBcrypt()],
-            'password' => [...UsuarioRequest::claveNueva(), 'different:current_password'],
+            'current_password' => ['bail', 'required', 'string', self::limiteBcrypt()],
+            'password' => [...self::claveNueva(), 'different:current_password'],
         ];
     }
 }

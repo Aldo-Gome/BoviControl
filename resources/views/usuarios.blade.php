@@ -25,12 +25,28 @@
     </section>
     <section>
         <h2>Acceso por usuario</h2>
-        <p>Al cambiar el rol o el estado se cerrarán las sesiones de esa cuenta.</p>
-        @foreach($usuarios as $usuario)
+        <form class="rejilla" action="{{ route('usuarios') }}" method="get">
+            <label>Buscar<input type="search" name="buscar" placeholder="Nombre, usuario o correo" maxlength="120" value="{{ $filtros['buscar'] ?? '' }}"></label>
+            <label>Rol<select name="rol">
+                <option value="">Todos los roles</option>
+                @foreach($catalogo as $rol)
+                    <option value="{{ $rol->codigo }}" @selected(($filtros['rol'] ?? '') === $rol->codigo)>{{ $rol->nombre }} ({{ $rol->codigo }})</option>
+                @endforeach
+            </select></label>
+            <label>Estado de cuenta<select name="estado">
+                <option value="">Todos los estados</option>
+                <option value="1" @selected(($filtros['estado'] ?? '') === '1')>Activa</option>
+                <option value="0" @selected(($filtros['estado'] ?? '') === '0')>Inactiva</option>
+            </select></label>
+            <button>Filtrar</button>
+            <a href="{{ route('usuarios') }}">Limpiar filtros</a>
+        </form>
+        <p>Al cambiar el rol o el estado se cerrarán las sesiones y se revocarán los tokens de esa cuenta.</p>
+        @forelse($usuarios as $usuario)
             <form class="fila" method="post" action="{{ route('usuarios.update', $usuario) }}">
                 @csrf
                 @method('PATCH')
-                <div><strong>{{ $usuario->name }}</strong><br>{{ $usuario->username }}</div>
+                <div><a href="{{ route('usuarios.show', $usuario) }}"><strong>{{ $usuario->name }}</strong></a><br>{{ $usuario->username }}</div>
                 <label>Rol<select name="rol_id" required>
                     @if(!$usuario->rol->estado)<option value="">Rol inactivo</option>@endif
                     @foreach($roles as $rol)
@@ -43,16 +59,24 @@
                 </select></label>
                 <button>Guardar</button>
             </form>
-        @endforeach
+        @empty
+            <p>No se encontraron cuentas en esta página.</p>
+        @endforelse
+        <nav class="acciones" aria-label="Páginas de usuarios">
+            @if($usuarios->previousPageUrl())<a href="{{ $usuarios->previousPageUrl() }}">← Anterior</a>@endif
+            <span>{{ $usuarios->total() }} cuentas · Página {{ $usuarios->currentPage() }} de {{ $usuarios->lastPage() }}</span>
+            @if($usuarios->nextPageUrl())<a href="{{ $usuarios->nextPageUrl() }}">Siguiente →</a>@endif
+        </nav>
     </section>
     <section>
         <h2>Últimos eventos de acceso</h2>
         <table>
-            <thead><tr><th>Fecha local</th><th>Acción</th><th>Responsable</th><th>Cuenta</th></tr></thead>
+            <thead><tr><th>Fecha local</th><th>Origen</th><th>Acción</th><th>Responsable</th><th>Cuenta</th></tr></thead>
             <tbody>
                 @foreach($eventos as $evento)
                     <tr>
                         <td>{{ \Carbon\Carbon::parse($evento->created_at, 'UTC')->setTimezone('America/Tegucigalpa')->format('d/m/Y H:i') }}</td>
+                        <td>{{ $evento->origen }}</td>
                         <td>{{ str_replace('_', ' ', $evento->accion) }}</td>
                         <td>{{ $evento->actor ?? '—' }}</td><td>{{ $evento->destino ?? '—' }}</td>
                     </tr>

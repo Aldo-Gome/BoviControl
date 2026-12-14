@@ -1,6 +1,6 @@
 # Infraestructura REST y Sanctum
 
-Estado del 13 de diciembre de 2026. Implementación verificada hasta 9a. Quedan pendientes los pasos 9b–11. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
+Estado del 13 de diciembre de 2026. Implementación verificada hasta 9b. Quedan pendientes los pasos 10 y 11. Ver el [orden de trabajo](IMPLEMENTACION.md), el [estado comprobado](PROYECTO.md) y las [reglas de persistencia](BASE_DE_DATOS.md).
 
 ## 4–5 · Infraestructura implementada
 
@@ -33,7 +33,7 @@ La tabla técnica de tokens está instalada en ensayo y pruebas. Ver [estado de 
 
 **Riesgos.** Divergencia de permisos, sesiones antiguas válidas, pérdida de auditoría o emisión de un token tras revocar la cuenta.
 
-**Aceptación y resultado.** Probar dos tokens por usuario, cierre individual, revocación total por cada causa y rechazo tras reactivar. Verificar que cambios fallidos reviertan datos y auditoría. Comprobar los tres orígenes, incluidos intentos de falsificarlos, y que una cookie web sola no dé acceso a la API. Conservar las pruebas de sesión y CSRF. Completar el cambio de contraseña por HTTP en 9b.
+**Aceptación y resultado.** Probar dos tokens por usuario, cierre individual, revocación total por cada causa y rechazo tras reactivar. Verificar que cambios fallidos reviertan datos y auditoría. Comprobar los tres orígenes, incluidos intentos de falsificarlos, y que una cookie web sola no dé acceso a la API. Conservar las pruebas de sesión y CSRF. El cambio de contraseña por HTTP está cubierto en 9b.
 
 ## 9a · Contrato de autenticación
 
@@ -70,13 +70,38 @@ El perfil y el cierre exigen `api.privada` y `UserPolicy::sesionPropia`. El serv
 | Séptima solicitud de login por IP en un minuto | 429 con `Retry-After` |
 | Solicitud protegida 61 por usuario en un minuto, sumando rutas y tokens | 429 con `Retry-After` |
 
-Para listados futuros mantener `data`, `links` y `meta`. No serializar modelos completos ni incluir secretos en ejemplos, registros o evidencia.
+Para listados paginados mantener `data`, `links` y `meta`. No serializar modelos completos ni incluir secretos en ejemplos, registros o evidencia.
 
-## 9b–11 · Cierre de acceso y hato antes de lotes
+## 9b · Administración de usuarios y consulta de roles
+
+Las siete rutas requieren Bearer vigente, cuenta y rol activos. Solo el titular puede cambiar su propia contraseña. Para las otras seis operaciones se requiere la Policy de administración. La cuenta se desactiva conservando el historial. No se ofrece borrado físico ni edición de los tres roles iniciales.
+
+| Método y ruta | Solicitud y resultado |
+| --- | --- |
+| `GET /api/v1/usuarios` | 200 con `data`, `links` y `meta`. Orden por username, 15 cuentas por página |
+| `GET /api/v1/usuarios/{id}` | 200 con la cuenta solicitada |
+| `POST /api/v1/usuarios` | Enviar `name`, `username`, `email`, `rol_id`, `password` y `password_confirmation`. 201 con la cuenta activa y cabecera Location |
+| `PATCH /api/v1/usuarios/{id}` | Enviar `rol_id`, `estado` booleano o ambos. 200 con la cuenta resultante. Si cambia el acceso se revocan las sesiones y los tokens de esa cuenta |
+| `GET /api/v1/roles` | 200 con los roles ordenados por código |
+| `GET /api/v1/roles/{codigo}` | 200 con el rol. Usar su ID para asignarlo si está activo |
+| `PATCH /api/v1/me/clave` | Enviar `current_password`, `password` y `password_confirmation` en el cuerpo. 204 sin contenido. Iniciar sesión de nuevo |
+
+Ejemplo de filtros compartidos con Blade
+
+```http
+GET /api/v1/usuarios?buscar=finca&rol=operador&estado=0&page=1
+```
+
+Los filtros son opcionales. `buscar` busca coincidencias en nombre, usuario o correo. `rol` recibe el código del catálogo y `estado` admite 0 o 1. La cuenta administrativa devuelve `id`, `username`, `name`, `email`, `estado` y `rol`. El rol contiene `id`, `codigo`, `nombre` y `estado`. El perfil de 9a conserva su selección reducida de campos.
+
+La contraseña nueva requiere confirmación, mínimo 12 caracteres, máximo 72 bytes y ser distinta de la actual al cambiarla. Los campos de credenciales se leen solo del cuerpo. Evitar incluirlos en consultas, ejemplos exportados o registros.
+
+Además de 401 y 429, se espera 403 al carecer del permiso, 404 para una cuenta o rol inexistente, 409 al intentar dejar el sistema sin administrador activo y 422 ante errores de validación. El conjunto de pruebas de acceso, autenticación y [administración](../tests/Feature/Api/V1/UsuariosTest.php) cubre V03. Las evidencias de Postman siguen pendientes.
+
+## 10–11 · Cierre de acceso y hato antes de lotes
 
 | Avance y objetivo | Archivos previstos y dependencias | Riesgo y aceptación esperada |
 | --- | --- | --- |
-| 9b. Usuarios y roles | Tras 9a, rutas, controladores y recursos de usuarios y roles, consultas compartidas, Acceso, Form Requests, Policies y pruebas | Evitar escalada de permisos. Cubrir listado, alta, consulta, cambio de rol y estado, cambio seguro de contraseña y consulta de roles por código. Probar 403, último administrador, revocación y V03 |
 | 10. CRUD de animales y catálogos | Tras 9b, Hato, modelos y relaciones, consultas, Form Requests, Policies, controladores Blade y API, vistas, recursos y pruebas | Compartir búsqueda, filtros y paginación en servidor. Devolver recursos desde altas y cambios. Verificar permisos y paridad, arete permanente, genealogía acíclica bajo bloqueo y catálogos desactivables. La baja exige motivo y cierre transaccional de cualquier ubicación abierta. No implementar borrado físico ni ventas en este flujo |
 | 11. Evidencias de Postman | Tras validar las rutas anteriores, colección y plantilla de entorno en `postman/`, con instrucciones de ejecución | Importar en un entorno limpio, ejecutar solo contra pruebas y verificar respuestas y ausencia de secretos en archivos exportados |
 

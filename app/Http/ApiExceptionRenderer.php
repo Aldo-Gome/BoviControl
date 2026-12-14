@@ -19,9 +19,9 @@ class ApiExceptionRenderer
 
         if ($error instanceof ValidationException) {
             return response()->json([
-                'message' => 'Los datos enviados no son válidos.',
+                'message' => $error->status === 409 ? 'Conflicto con el estado actual.' : 'Los datos enviados no son válidos.',
                 'errors' => $error->errors(),
-            ], 422);
+            ], $error->status);
         }
 
         $status = match (true) {

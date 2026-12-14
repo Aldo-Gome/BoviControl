@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Http\Requests\CambiarClaveRequest;
 use App\Models\Rol;
 use App\Models\User;
 use App\Services\Acceso;
@@ -10,7 +9,6 @@ use App\Services\Auditoria;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -21,7 +19,7 @@ class AutenticacionTest extends TestCase
 
     private string $clave;
 
-    private const CLAVE = '/api/v1/prueba-clave';
+    private const CLAVE = '/api/v1/me/clave';
 
     protected function setUp(): void
     {
@@ -31,13 +29,6 @@ class AutenticacionTest extends TestCase
         $this->beforeApplicationDestroyed(fn () => DB::rollBack());
         $this->clave = Str::random(24);
         $this->usuario = User::factory()->create(['password' => $this->clave]);
-
-        // El cambio de contraseña se publicará en 9b.
-        Route::middleware(['api', 'api.privada'])->patch(self::CLAVE, function (CambiarClaveRequest $request, Acceso $acceso) {
-            $acceso->cambiarClave($request->user(), $request->validated());
-
-            return response()->noContent();
-        });
     }
 
     private function credenciales(): array

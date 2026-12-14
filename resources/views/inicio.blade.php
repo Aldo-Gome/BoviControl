@@ -12,4 +12,18 @@
             <a class="boton" href="{{ route('usuarios') }}">Usuarios y auditoría</a>
         @endcan
     </section>
+    <section>
+        <details @if($errors->any()) open @endif>
+            <summary>Cambiar mi contraseña</summary>
+            <p>Al guardar se cerrarán todas tus sesiones y se revocarán tus tokens de API.</p>
+            <form class="rejilla" method="post" action="{{ route('cuenta.clave') }}">
+                @csrf
+                @method('PATCH')
+                <label>Contraseña actual<input type="password" name="current_password" autocomplete="current-password" required></label>
+                <label>Nueva contraseña (mín. 12 caracteres)<input type="password" name="password" minlength="12" autocomplete="new-password" required></label>
+                <label>Repite la nueva contraseña<input type="password" name="password_confirmation" minlength="12" autocomplete="new-password" required></label>
+                <button>Actualizar contraseña</button>
+            </form>
+        </details>
+    </section>
 @endsection

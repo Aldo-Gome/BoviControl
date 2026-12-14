@@ -16,6 +16,7 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', AccesoVigente::class])->group(function () {
     Route::view('/inicio', 'inicio')->name('inicio');
     Route::post('/logout', [SesionController::class, 'salir'])->name('logout');
+    Route::patch('/mi-cuenta/clave', [UsuarioController::class, 'cambiarClave'])->name('cuenta.clave');
 
     Route::prefix('hato')->controller(HatoController::class)->middleware('can:registrar,'.Animal::class)->group(function () {
         Route::get('/', 'index')->name('hato');
@@ -32,6 +33,7 @@ Route::middleware(['auth', AccesoVigente::class])->group(function () {
     Route::middleware('can:administrar,'.User::class)->group(function () {
         Route::get('/usuarios', [UsuarioController::class, 'index'])->name('usuarios');
         Route::post('/usuarios', [UsuarioController::class, 'store'])->name('usuarios.store');
+        Route::get('/usuarios/{usuario}', [UsuarioController::class, 'show'])->whereNumber('usuario')->name('usuarios.show');
         Route::patch('/usuarios/{usuario}', [UsuarioController::class, 'update'])->name('usuarios.update');
     });
 });

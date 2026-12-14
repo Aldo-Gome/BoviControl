@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Rol;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
@@ -28,10 +29,14 @@ class Acceso
             $user->password = Hash::make($datos['password']);
             $user->rol_id = $actor ? $this->rolActivo($datos['rol_id'])->id : $admin->id;
             $user->created_by = $actor?->id;
-            $user->save();
+            try {
+                $user->save();
+            } catch (UniqueConstraintViolationException) {
+                throw ValidationException::withMessages(['username' => 'El usuario o correo ya está registrado.'])->status(409);
+            }
             $this->registrar('ALTA_USUARIO', $actor, $user, null, ['rol_id' => $user->rol_id]);
 
-            return $user;
+            return $user->refresh();
         });
     }
 
@@ -42,12 +47,12 @@ class Acceso
             $admin = Rol::where('codigo', 'administrador')->lockForUpdate()->sole();
             $this->autorizar($actor);
             $usuario = User::lockForUpdate()->findOrFail($usuario->id);
-            $rol = $this->rolActivo($datos['rol_id']);
-            $estado = (bool) $datos['estado'];
+            $rol = $this->rolActivo($datos['rol_id'] ?? $usuario->rol_id);
+            $estado = (bool) ($datos['estado'] ?? $usuario->estado);
             if ($usuario->rol_id === $admin->id && $usuario->estado
                 && (! $estado || $rol->id !== $admin->id)
                 && ! User::where('rol_id', $admin->id)->where('estado', 1)->whereKeyNot($usuario->id)->exists()) {
-                throw ValidationException::withMessages(['estado' => 'Debe quedar al menos un administrador activo.']);
+                throw ValidationException::withMessages(['estado' => 'Debe quedar al menos un administrador activo.'])->status(409);
             }
 
             $usuario->rol_id = $rol->id;

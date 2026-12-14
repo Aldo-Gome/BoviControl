@@ -16,7 +16,14 @@ Se validaron la instalación basal (`8b61485`), el acceso web con auditoría (`0
 
 Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores separados y una sola implementación de las reglas de negocio. La web conserva sesiones y CSRF. La API usará Bearer bajo `/api/v1/`. Eloquent, Form Requests, Policies, consultas y servicios serán comunes. Blade y los API Resources determinarán la presentación.
 
-**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7` y endpoints de autenticación verificados. El siguiente avance es 9b del [plan de API](API.md).
+**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7` y endpoints de autenticación en `b39bcba`. Administración de cuentas y roles verificada en web y API. El siguiente avance corresponde al hato en la etapa 10 del [plan de API](API.md).
+
+### Usuarios y roles · etapa 9b
+
+- En «Usuarios y auditoría», el administrador puede buscar cuentas por nombre, usuario o correo, filtrar por código de rol y estado, consultar el detalle y administrar el acceso. El listado comparte con la API la paginación de 15 cuentas. La auditoría web muestra el origen de cada evento.
+- Desde Inicio, cualquier titular activo puede cambiar su contraseña con la clave actual y la nueva confirmada. La operación cierra la sesión actual en Blade, invalida las demás y revoca todos sus tokens. Las pruebas de autenticación ya utilizan `PATCH /api/v1/me/clave` en lugar de la ruta temporal.
+- El 13 de diciembre pasaron las 43 pruebas de PHPUnit con 572 aserciones. V03 cubre el alta inicial única, la protección del último administrador, la revocación efectiva y las respuestas 401 y 403, con auditoría sin secretos. También se comprobaron paginación, filtros, altas, roles inactivos y rechazo de credenciales en la URL. Laravel registró 11 rutas de API en total.
+- Se verificó `bovicontrol_testing` antes y después de la suite. Permanecieron ocho migraciones, tres roles, cinco unidades y cero usuarios, tokens, auditorías o registros del hato. No se ejecutaron migraciones. Quedan pendientes las evidencias de Postman de la etapa 11 y la prueba con conexiones independientes indicada en 6–8.
 
 ### API de autenticación · etapa 9a
 
@@ -31,7 +38,7 @@ Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores 
 - El 13 de diciembre PHPUnit pasó 34 pruebas con 507 aserciones. Se comprobaron los tres orígenes, intentos de suplantar datos de auditoría, expiración, cierre individual, revocación por cada causa, conservación de tokens ajenos y reversión ante fallos de auditoría. Se intercaló una desactivación y reactivación entre la lectura y el bloqueo en una misma conexión. Queda por comprobar la concurrencia con conexiones independientes.
 - Antes y después de la suite se observaron ocho migraciones, tres roles, cinco unidades y cero usuarios, tokens, auditorías y registros del hato. No se modificaron las referencias ni las migraciones existentes.
 
-Los avances web existentes permanecen válidos. Para cerrar acceso y hato con los [criterios nuevos](IMPLEMENTACION.md) faltan usuarios y roles en API, el CRUD pendiente de animales y catálogos, sus pruebas en ambos canales y la colección. Potreros y lotes esperan ese cierre.
+Para cerrar acceso y hato con los [criterios nuevos](IMPLEMENTACION.md) faltan el CRUD pendiente de animales y catálogos, sus pruebas en ambos canales y la colección. Potreros y lotes esperan ese cierre.
 
 ### Infraestructura REST y Sanctum · etapas 4–5
 
