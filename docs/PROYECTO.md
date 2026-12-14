@@ -16,7 +16,16 @@ Se validaron la instalación basal (`8b61485`), el acceso web con auditoría (`0
 
 Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores separados y una sola implementación de las reglas de negocio. La web conserva sesiones y CSRF. La API usará Bearer bajo `/api/v1/`. Eloquent, Form Requests, Policies, consultas y servicios serán comunes. Blade y los API Resources determinarán la presentación.
 
-**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. Los reversos de bodega quedaron en `55d0183`. El primer avance de alimentación y sanidad quedó en `3c8f288` y su anulación en `c2409dd`. El primer avance de producción lechera quedó en `a55020f` y su anulación en `2351055`. El primer avance de facturación académica (16a) queda listo para revisión. Sigue la emisión de facturas (16b).
+**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. Los reversos de bodega quedaron en `55d0183`. El primer avance de alimentación y sanidad quedó en `3c8f288` y su anulación en `c2409dd`. El primer avance de producción lechera quedó en `a55020f` y su anulación en `2351055`. El primer avance de facturación quedó en `3f7a94a`. La emisión de facturas (16b) queda lista para revisión. Sigue cobros, reversos y anulación (16c).
+
+### Facturación · emisión de facturas (16b)
+
+- Administrador y facturador emiten borradores en Blade (`/facturacion/facturas/{factura}/emitir`) y API (`POST /api/v1/facturacion/facturas/{factura}/emitir`) con `clave_emision` UUID.
+- La transacción bloquea en orden estable la factura, la serie, los animales (por ID ascendente) y las entregas de leche (por ID ascendente), revalidando disponibilidad agrupada de leche (V09), animales activos y productos activos.
+- Al emitir, avanza `correlativo_actual`, asigna `numero_factura` (`PREFIJO-00000001`), congela datos del cliente y líneas (`aplicado = 1`), marca los animales vendidos como `VENDIDO` cerrando su intervalo abierto en `historial_lotes` con `historial_lote_venta_id`, y registra la auditoría en la misma transacción.
+- Un reenvío con la misma `clave_emision` sobre la misma factura emitida es idempotente (`200` sin avanzar la serie, V11). Se retiró la palabra «académica» del título visible de `/facturacion` según lo solicitado.
+- PHPUnit pasó 92 pruebas y 1508 aserciones (cubriendo V09, venta de ganado `UND` y `KG` de V10, idempotencia y rollback de V11 y emisión en Blade). Newman `--facturacion` pasó 32 solicitudes y 77 aserciones con 80 rutas API y rollback confirmado.
+- Pendiente para 16c: cobros parciales/totales, reversos de pago, anulación de borradores y facturas emitidas con liberación de leche y retorno físico de ganado (V12 y retorno de V10), y cierre con conciliación final (V13).
 
 ### Facturación académica · primer avance (catálogos y borradores)
 

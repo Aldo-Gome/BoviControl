@@ -6541,6 +6541,183 @@
               }
             }
           ]
+        },
+        {
+          "name": "Crear borrador competidor por últimos litros",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/facturas",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"serie_facturacion_id\": \"{{serie_fac}}\",\n  \"cliente_id\": \"{{cliente_fac}}\",\n  \"detalles\": [\n    {\n      \"producto_id\": \"{{prod_lch}}\",\n      \"entrega_leche_id\": \"{{entrega_fac}}\",\n      \"cantidad\": \"25.000000\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.variables.set('factura_comp', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Emitir factura (V11)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/facturas/{{factura_id}}/emitir",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave_emision\": \"55555555-5555-4555-8555-555555555555\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Estado EMITIDA', () => pm.expect(pm.response.json().data.estado).to.eql('EMITIDA'));",
+                  "pm.test('Número asignado', () => pm.expect(pm.response.json().data.numero_factura).to.include('-00000001'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reintento idempotente de emisión (V11)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/facturas/{{factura_id}}/emitir",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave_emision\": \"55555555-5555-4555-8555-555555555555\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Mismo correlativo', () => pm.expect(pm.response.json().data.correlativo).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar emisión por litros insuficientes (V09)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/facturacion/facturas/{{factura_comp}}/emitir",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clave_emision\": \"66666666-6666-4666-8666-666666666666\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar disponibilidad de leche tras emisión",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/entregas-leche/{{entrega_fac}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Disponibles 20 L', () => pm.expect(pm.response.json().data.litros_disponibles).to.eql('20.000000'));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },

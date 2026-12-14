@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use Brick\Math\BigDecimal;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -17,6 +18,11 @@ class FacturaResource extends JsonResource
             'descuento' => (string) BigDecimal::of((string) $this->descuento)->toScale(2),
             'impuesto' => (string) BigDecimal::of((string) $this->impuesto)->toScale(2),
             'total' => (string) BigDecimal::of((string) $this->total)->toScale(2),
+            'cliente_nombre' => $this->when($this->estado !== 'BORRADOR' && $this->cliente_nombre !== null, $this->cliente_nombre),
+            'cliente_documento' => $this->when($this->estado !== 'BORRADOR' && $this->cliente_nombre !== null, $this->cliente_documento),
+            'cliente_direccion' => $this->when($this->estado !== 'BORRADOR' && $this->cliente_nombre !== null, $this->cliente_direccion),
+            'emitido_at' => $this->when($this->emitido_at !== null, fn () => CarbonImmutable::parse($this->emitido_at, 'UTC')->toISOString()),
+            'emitido_by' => $this->when($this->emitido_by !== null, $this->emitido_by),
             'cliente' => $this->whenLoaded('cliente', fn () => $this->cliente?->only(['id', 'nombre', 'identidad', 'rtn'])),
             'serie' => $this->whenLoaded('serie', fn () => $this->serie?->only(['id', 'prefijo'])),
             'detalles' => $this->whenLoaded('detalle', fn () => $this->resource->getRelation('detalle')->map(

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ClienteRequest;
+use App\Http\Requests\EmitirFacturaRequest;
 use App\Http\Requests\FacturaBorradorRequest;
 use App\Http\Requests\ListarFacturasRequest;
 use App\Http\Requests\MetodoPagoRequest;
@@ -49,6 +50,11 @@ class FacturacionController extends Controller
     public function update(FacturaBorradorRequest $request, Factura $factura): FacturaResource
     {
         return $this->recursoFactura($this->facturacion->guardarBorrador($request->user(), $request->validated(), $factura->id));
+    }
+
+    public function emitir(EmitirFacturaRequest $request, Factura $factura): FacturaResource
+    {
+        return $this->recursoFactura($this->facturacion->emitir($request->user(), $factura->id, $request->validated('clave_emision')));
     }
 
     public function clientes(Request $request): AnonymousResourceCollection

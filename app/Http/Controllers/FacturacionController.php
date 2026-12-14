@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ClienteRequest;
+use App\Http\Requests\EmitirFacturaRequest;
 use App\Http\Requests\FacturaBorradorRequest;
 use App\Http\Requests\ListarFacturasRequest;
 use App\Http\Requests\MetodoPagoRequest;
@@ -82,6 +83,13 @@ class FacturacionController extends Controller
         $this->facturacion->guardarBorrador($request->user(), $request->validated(), $factura->id);
 
         return redirect()->route('facturacion.show', $factura)->with('mensaje', 'Borrador de factura actualizado.');
+    }
+
+    public function emitir(EmitirFacturaRequest $request, Factura $factura): RedirectResponse
+    {
+        $emitida = $this->facturacion->emitir($request->user(), $factura->id, $request->validated('clave_emision'));
+
+        return redirect()->route('facturacion.show', $emitida)->with('mensaje', "Factura {$emitida->numero_factura} emitida.");
     }
 
     public function clientes(Request $request): View

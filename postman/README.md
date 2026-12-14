@@ -1,6 +1,6 @@
 # BoviControl API - ISC305
 
-La [colección v2.1](BoviControl.postman_collection.json) y la [plantilla de entorno](Testing.postman_environment.json) se ejecutan juntas en una iteración por grupo de pruebas. Ver el [contrato de las 79 rutas](../docs/API.md). El primer GET verifica que el adaptador transaccional respondió antes de habilitar las demás solicitudes.
+La [colección v2.1](BoviControl.postman_collection.json) y la [plantilla de entorno](Testing.postman_environment.json) se ejecutan juntas en una iteración por grupo de pruebas. Ver el [contrato de las 80 rutas](../docs/API.md). El primer GET verifica que el adaptador transaccional respondió antes de habilitar las demás solicitudes.
 
 ## Ejecución automática desde la raíz
 
@@ -17,7 +17,7 @@ node postman/validar.cjs --leche
 node postman/validar.cjs --facturacion
 ```
 
-El ejecutor abre un puerto temporal en 127.0.0.1 y genera en memoria un administrador de prueba y una clave aleatoria. Newman importa los dos JSON en un proceso limpio. La regresión registra 72 solicitudes y 204 aserciones. Bodega registra 33 solicitudes y 92 aserciones. Alimentación y sanidad registra 42 solicitudes y 111 aserciones. Producción lechera registra 29 solicitudes y 72 aserciones. Facturación registra 27 solicitudes y 63 aserciones. Ejecutar cada comando por separado para usar un administrador y una ventana de limitación propios. Todos deben terminar con cero fallos y rollback confirmado. Un error de ejecución, una solicitud omitida o una comprobación fallida producen una salida distinta de cero.
+El ejecutor abre un puerto temporal en 127.0.0.1 y genera en memoria un administrador de prueba y una clave aleatoria. Newman importa los dos JSON en un proceso limpio. La regresión registra 72 solicitudes y 204 aserciones. Bodega registra 33 solicitudes y 92 aserciones. Alimentación y sanidad registra 42 solicitudes y 111 aserciones. Producción lechera registra 29 solicitudes y 72 aserciones. Facturación registra 32 solicitudes y 77 aserciones. Ejecutar cada comando por separado para usar un administrador y una ventana de limitación propios. Todos deben terminar con cero fallos y rollback confirmado. Un error de ejecución, una solicitud omitida o una comprobación fallida producen una salida distinta de cero.
 
 ## Postman Desktop
 
@@ -50,7 +50,7 @@ try {
 | 09 · Bodega e insumos | Catálogos, ficha, apertura, compra, ajuste, libro, saldos, baja con historial preservado y reversos de apertura, compra y ajuste |
 | 10 · Alimentación y sanidad | Borradores, confirmación única, catálogo, consumo convertido, atención sin insumo, anulación, contrapartidas y conciliación |
 | 11 · Producción lechera | Borradores, rechazo de macho y entrega vacía (V08), edición, duplicado vigente, confirmación única, anulación y consultas |
-| 12 · Facturación | Clientes, series, métodos, productos, borradores HNL (§2.6), validaciones de leche/ganado y consultas |
+| 12 · Facturación | Clientes, series, métodos, productos, borradores HNL (§2.6), emisión (V09/V11), validaciones de leche/ganado y consultas |
 | 06 · Animales | Alta, corrección, filtros, arete permanente, autorreferencia, motivo obligatorio, baja y 404 posterior |
 
 Los ID, las claves auxiliares y los tokens se mantienen en variables de la ejecución. El Bearer principal se hereda de la colección. La cuenta secundaria usa su propio Bearer. El cierre retira el principal y la solicitud siguiente usa su copia revocada una sola vez. Los 12 ejemplos guardados son ficticios.

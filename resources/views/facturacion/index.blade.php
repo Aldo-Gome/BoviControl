@@ -2,7 +2,7 @@
 @section('titulo', 'Facturación')
 @section('contenido')
     <a href="{{ route('inicio') }}">← Inicio</a>
-    <h1>Facturación académica</h1>
+    <h1>Facturación</h1>
     <nav class="acciones">
         <a class="boton" href="{{ route('facturacion.nueva') }}">Nuevo borrador</a>
         <a href="{{ route('facturacion.clientes') }}">Clientes</a>

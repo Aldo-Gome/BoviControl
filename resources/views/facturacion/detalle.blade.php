@@ -6,8 +6,12 @@
     <section>
         <p><strong>{{ ucfirst(strtolower($factura->estado)) }}</strong>
             · Serie {{ $factura->serie?->prefijo }}
-            · Cliente: {{ $factura->cliente?->nombre }}
+            · Cliente: {{ $factura->cliente_nombre ?: $factura->cliente?->nombre }}
+            @if($factura->cliente_documento) ({{ $factura->cliente_documento }}) @endif
             · Moneda: {{ $factura->moneda }}</p>
+        @if($factura->emitido_at)
+            <p>Emitida el {{ \Carbon\CarbonImmutable::parse($factura->emitido_at, 'UTC')->setTimezone(config('bovicontrol.zona', 'America/Tegucigalpa'))->format('d/m/Y H:i:s') }} (hora de la finca).</p>
+        @endif
         <p>Subtotal: {{ $factura->moneda }} {{ $factura->subtotal }}
             · Descuento: {{ $factura->moneda }} {{ $factura->descuento }}
             · Impuesto: {{ $factura->moneda }} {{ $factura->impuesto }}
@@ -15,6 +19,13 @@
         @if($factura->estado === 'BORRADOR')
             <div class="acciones">
                 <a class="boton" href="{{ route('facturacion.editar', $factura) }}">Editar borrador</a>
+                @if($detalles->isNotEmpty())
+                    <form method="post" action="{{ route('facturacion.emitir', $factura) }}">
+                        @csrf
+                        <input type="hidden" name="clave_emision" value="{{ old('clave_emision', (string) Illuminate\Support\Str::uuid()) }}">
+                        <button>Emitir factura</button>
+                    </form>
+                @endif
             </div>
         @endif
     </section>

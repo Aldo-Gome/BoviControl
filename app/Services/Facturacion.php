@@ -329,6 +329,148 @@ class Facturacion
         }, 3);
     }
 
+    public function emitir(User $actor, int $id, string $clave): Factura
+    {
+        $clave = strtolower($clave);
+
+        return DB::transaction(function () use ($actor, $id, $clave) {
+            $this->autorizar($actor, 'operar');
+            $factura = Factura::lockForUpdate()->findOrFail($id);
+
+            if ($factura->estado === 'EMITIDA' && $factura->clave_emision === $clave) {
+                return $factura->load(['cliente', 'serie']);
+            }
+            if ($factura->estado !== 'BORRADOR') {
+                $this->conflicto('estado', 'Solo se puede emitir un borrador de factura.');
+            }
+
+            $serie = SerieFacturacion::lockForUpdate()->findOrFail($factura->serie_facturacion_id);
+            if (! $serie->estado) {
+                $this->conflicto('serie_facturacion_id', 'La serie de facturación dejó de estar activa.');
+            }
+
+            $cliente = Cliente::sharedLock()->findOrFail($factura->cliente_id);
+            if (! $cliente->estado) {
+                $this->conflicto('cliente_id', 'El cliente dejó de estar activo.');
+            }
+
+            $detalles = $this->filas($factura)->sharedLock()->get();
+            if ($detalles->isEmpty()) {
+                $this->conflicto('detalles', 'Agrega al menos una línea antes de emitir.');
+            }
+
+            $productoIds = $detalles->pluck('producto_id')->unique()->sort()->values();
+            $productos = Producto::whereKey($productoIds->all())->where('estado', 1)
+                ->orderBy('id')->sharedLock()->get()->keyBy('id');
+            if ($productos->count() !== $productoIds->count()) {
+                $this->conflicto('detalles', 'Uno o más productos dejaron de estar activos.');
+            }
+
+            $animalIds = $detalles->whereNotNull('animal_id')->pluck('animal_id')->unique()->sort()->values();
+            $animales = $animalIds->isNotEmpty()
+                ? Animal::whereKey($animalIds->all())->where('estado', 'ACTIVO')
+                    ->orderBy('id')->lockForUpdate()->get()->keyBy('id')
+                : collect();
+            if ($animales->count() !== $animalIds->count()) {
+                $this->conflicto('detalles', 'Uno o más animales dejaron de estar activos.');
+            }
+            $intervalos = $animalIds->isNotEmpty()
+                ? DB::table('historial_lotes')->whereIn('animal_id', $animalIds->all())
+                    ->whereNull('fecha_salida')->orderBy('id')->lockForUpdate()->get()->keyBy('animal_id')
+                : collect();
+
+            $entregaIds = $detalles->whereNotNull('entrega_leche_id')->pluck('entrega_leche_id')->unique()->sort()->values();
+            $entregas = $entregaIds->isNotEmpty()
+                ? EntregaLeche::whereKey($entregaIds->all())->where('estado', 'CONFIRMADA')
+                    ->orderBy('id')->lockForUpdate()->get()->keyBy('id')
+                : collect();
+            if ($entregas->count() !== $entregaIds->count()) {
+                $this->conflicto('detalles', 'Una o más entregas de leche ya no están confirmadas.');
+            }
+
+            foreach ($detalles->whereNotNull('entrega_leche_id')->groupBy('entrega_leche_id') as $entregaId => $lineas) {
+                $solicitado = $lineas->reduce(
+                    fn (BigDecimal $suma, $linea) => $suma->plus($linea->cantidad),
+                    BigDecimal::zero()
+                );
+                $producido = BigDecimal::of((string) (DB::table('detalles_entregas_leche')
+                    ->where('entrega_leche_id', $entregaId)->sharedLock()->sum('litros_producidos') ?? '0'));
+                $aplicado = BigDecimal::of((string) (DB::table('detalles_facturas')
+                    ->where('entrega_leche_id', $entregaId)->where('tipo', 'LECHE')
+                    ->where('aplicado', 1)->sharedLock()->sum('cantidad') ?? '0'));
+                $disponible = $producido->minus($aplicado);
+                if ($solicitado->isGreaterThan($disponible)) {
+                    $this->conflicto('detalles', "Litros disponibles insuficientes en la entrega #$entregaId.");
+                }
+            }
+
+            $ahora = now('UTC')->format('Y-m-d H:i:s.u');
+            $correlativo = $serie->correlativo_actual + 1;
+            $serie->forceFill(['correlativo_actual' => $correlativo, 'updated_by' => $actor->id])->save();
+            $numero = $serie->prefijo.'-'.str_pad((string) $correlativo, 8, '0', STR_PAD_LEFT);
+
+            try {
+                $factura->forceFill([
+                    'correlativo' => $correlativo,
+                    'numero_factura' => $numero,
+                    'cliente_nombre' => $cliente->nombre,
+                    'cliente_documento' => $cliente->rtn ?: $cliente->identidad,
+                    'cliente_direccion' => $cliente->direccion,
+                    'estado' => 'EMITIDA',
+                    'emitido_at' => $ahora,
+                    'emitido_by' => $actor->id,
+                    'clave_emision' => $clave,
+                    'updated_by' => $actor->id,
+                ])->save();
+
+                foreach ($detalles as $detalle) {
+                    $intervaloId = null;
+                    if ($detalle->tipo === 'GANADO') {
+                        $intervalo = $intervalos->get($detalle->animal_id);
+                        if ($intervalo) {
+                            DB::table('historial_lotes')->where('id', $intervalo->id)->update([
+                                'fecha_salida' => $ahora,
+                                'motivo_salida' => "Venta factura $numero",
+                                'updated_at' => $ahora,
+                                'updated_by' => $actor->id,
+                            ]);
+                            $intervaloId = $intervalo->id;
+                        }
+                        DB::table('animales')->where('id', $detalle->animal_id)->update([
+                            'estado' => 'VENDIDO',
+                            'updated_at' => $ahora,
+                            'updated_by' => $actor->id,
+                        ]);
+                    }
+                    DB::table('detalles_facturas')->where('id', $detalle->id)->update([
+                        'aplicado' => 1,
+                        'historial_lote_venta_id' => $intervaloId,
+                        'updated_at' => $ahora,
+                    ]);
+                }
+            } catch (UniqueConstraintViolationException) {
+                $this->conflicto('clave_emision', 'La clave de emisión o alguno de los animales ya fue utilizado en otra factura emitida.');
+            }
+
+            $this->auditoria->registrar(
+                'FACTURACION',
+                'EMITIR',
+                $actor,
+                'facturas',
+                $factura->id,
+                ['estado' => 'BORRADOR'],
+                [
+                    'estado' => 'EMITIDA',
+                    'numero_factura' => $numero,
+                    'clave_emision' => $clave,
+                    'total' => $factura->total,
+                ]
+            );
+
+            return $factura->load(['cliente', 'serie']);
+        }, 3);
+    }
+
     /**
      * @return array{0: array<int, array<string, mixed>>, 1: array{subtotal: string, descuento: string, impuesto: string, total: string}}
      */

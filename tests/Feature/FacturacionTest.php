@@ -238,4 +238,173 @@ class FacturacionTest extends TestCase
 
         $this->assertSame('100.00', DB::table('facturas')->where('id', $facturaId)->value('total'));
     }
+
+    public function test_emision_v09_leche_parcial_y_competencia_por_ultimos_litros(): void
+    {
+        $this->ingresar('administrador', true);
+        $lote = DB::table('lotes')->value('id');
+        $entregaA = DB::table('entregas_leche')->insertGetId([
+            'fecha' => '2026-12-14', 'lote_id' => $lote, 'turno' => 'AM',
+            'estado' => 'CONFIRMADA', 'clave_confirmacion' => (string) Str::uuid(),
+        ]);
+        $entregaB = DB::table('entregas_leche')->insertGetId([
+            'fecha' => '2026-12-14', 'lote_id' => $lote, 'turno' => 'PM',
+            'estado' => 'CONFIRMADA', 'clave_confirmacion' => (string) Str::uuid(),
+        ]);
+        DB::table('detalles_entregas_leche')->insert([
+            ['entrega_leche_id' => $entregaA, 'animal_id' => $this->vaca, 'litros_producidos' => '30.000000'],
+            ['entrega_leche_id' => $entregaB, 'animal_id' => $this->vaca, 'litros_producidos' => '25.000000'],
+        ]);
+
+        $prod = $this->postJson(self::API.'/productos', [
+            'codigo' => 'LCH-V09', 'nombre' => 'Leche', 'tipo' => 'LECHE', 'unidad_medida_id' => $this->l, 'precio' => '18.0000',
+        ])->assertCreated()->json('data.id');
+        $serie = $this->postJson(self::API.'/series', ['prefijo' => 'V09'])->assertCreated()->json('data.id');
+        $cliente = $this->postJson(self::API.'/clientes', ['nombre' => 'Cliente V09'])->assertCreated()->json('data.id');
+
+        $f1 = $this->postJson(self::API.'/facturas', [
+            'serie_facturacion_id' => $serie, 'cliente_id' => $cliente,
+            'detalles' => [
+                ['producto_id' => $prod, 'entrega_leche_id' => $entregaA, 'cantidad' => '20.000000'],
+                ['producto_id' => $prod, 'entrega_leche_id' => $entregaB, 'cantidad' => '10.000000'],
+            ],
+        ])->assertCreated()->json('data.id');
+
+        // Borrador competidor creado antes de emitir f1 (borrador no reserva litros)
+        $f2 = $this->postJson(self::API.'/facturas', [
+            'serie_facturacion_id' => $serie, 'cliente_id' => $cliente,
+            'detalles' => [
+                ['producto_id' => $prod, 'entrega_leche_id' => $entregaA, 'cantidad' => '15.000000'],
+            ],
+        ])->assertCreated()->json('data.id');
+
+        // Emitir f1 deja 10 L en A y 15 L en B
+        $this->postJson(self::API."/facturas/$f1/emitir", ['clave_emision' => (string) Str::uuid()])
+            ->assertOk()
+            ->assertJsonPath('data.estado', 'EMITIDA')
+            ->assertJsonPath('data.numero_factura', 'V09-00000001');
+
+        $this->getJson("/api/v1/entregas-leche/$entregaA")
+            ->assertOk()->assertJsonPath('data.litros_disponibles', '10.000000');
+        $this->getJson("/api/v1/entregas-leche/$entregaB")
+            ->assertOk()->assertJsonPath('data.litros_disponibles', '15.000000');
+
+        // Emitir f2 falla con 409 porque solo quedan 10 L en A
+        $this->postJson(self::API."/facturas/$f2/emitir", ['clave_emision' => (string) Str::uuid()])
+            ->assertStatus(409);
+    }
+
+    public function test_emision_v10_venta_ganado_y_v11_idempotencia_y_rollback(): void
+    {
+        $this->ingresar('administrador', true);
+        $lote = DB::table('lotes')->value('id');
+        $intervaloId = DB::table('historial_lotes')->insertGetId([
+            'animal_id' => $this->novillo, 'lote_id' => $lote, 'fecha_ingreso' => '2026-12-13 10:00:00.000000',
+        ]);
+
+        $prodUnd = $this->postJson(self::API.'/productos', [
+            'codigo' => 'GAN-U', 'nombre' => 'Por cabeza', 'tipo' => 'GANADO', 'unidad_medida_id' => $this->und, 'precio' => '15000.0000',
+        ])->assertCreated()->json('data.id');
+        $prodKg = $this->postJson(self::API.'/productos', [
+            'codigo' => 'GAN-K', 'nombre' => 'Por peso', 'tipo' => 'GANADO', 'unidad_medida_id' => $this->kg, 'precio' => '80.0000',
+        ])->assertCreated()->json('data.id');
+        $serie = $this->postJson(self::API.'/series', ['prefijo' => 'FAC'])->assertCreated()->json('data.id');
+        $cliente = $this->postJson(self::API.'/clientes', ['nombre' => 'Ganadera Sur', 'rtn' => '08011999123456'])
+            ->assertCreated()->json('data.id');
+
+        // Factura vacía rechazada al emitir (409)
+        $vacia = $this->postJson(self::API.'/facturas', [
+            'serie_facturacion_id' => $serie, 'cliente_id' => $cliente, 'detalles' => [],
+        ])->assertCreated()->json('data.id');
+        $this->postJson(self::API."/facturas/$vacia/emitir", ['clave_emision' => (string) Str::uuid()])->assertStatus(409);
+
+        // Factura con ganado UND y KG
+        $f1 = $this->postJson(self::API.'/facturas', [
+            'serie_facturacion_id' => $serie, 'cliente_id' => $cliente,
+            'detalles' => [
+                ['producto_id' => $prodUnd, 'animal_id' => $this->novillo, 'cantidad' => '1'],
+                ['producto_id' => $prodKg, 'animal_id' => $this->vaca, 'cantidad' => '420.500000'],
+            ],
+        ])->assertCreated()->json('data.id');
+
+        // Borrador competidor por el mismo novillo antes de emitir f1
+        $f2 = $this->postJson(self::API.'/facturas', [
+            'serie_facturacion_id' => $serie, 'cliente_id' => $cliente,
+            'detalles' => [['producto_id' => $prodUnd, 'animal_id' => $this->novillo, 'cantidad' => '1']],
+        ])->assertCreated()->json('data.id');
+
+        $clave = (string) Str::uuid();
+        $this->postJson(self::API."/facturas/$f1/emitir", ['clave_emision' => $clave])
+            ->assertOk()
+            ->assertJsonPath('data.numero_factura', 'FAC-00000001')
+            ->assertJsonPath('data.cliente_nombre', 'Ganadera Sur')
+            ->assertJsonPath('data.detalles.0.aplicado', true);
+
+        // Animal vendido y ubicación cerrada
+        $this->assertSame('VENDIDO', DB::table('animales')->where('id', $this->novillo)->value('estado'));
+        $this->assertSame('VENDIDO', DB::table('animales')->where('id', $this->vaca)->value('estado'));
+        $this->assertNotNull(DB::table('historial_lotes')->where('id', $intervaloId)->value('fecha_salida'));
+        $this->assertSame($intervaloId, DB::table('detalles_facturas')->where('factura_id', $f1)->where('animal_id', $this->novillo)->value('historial_lote_venta_id'));
+
+        // Editar cliente no altera el nombre congelado en la factura emitida
+        $this->patchJson(self::API."/clientes/$cliente", ['nombre' => 'Otro Nombre'])->assertOk();
+        $this->getJson(self::API."/facturas/$f1")->assertOk()->assertJsonPath('data.cliente_nombre', 'Ganadera Sur');
+
+        // V10: no se puede emitir otra factura para el novillo ya vendido
+        $this->postJson(self::API."/facturas/$f2/emitir", ['clave_emision' => (string) Str::uuid()])->assertStatus(409);
+
+        // V11: reintento idempotente con la misma clave devuelve 200 sin avanzar serie
+        $this->postJson(self::API."/facturas/$f1/emitir", ['clave_emision' => $clave])
+            ->assertOk()->assertJsonPath('data.numero_factura', 'FAC-00000001');
+        $this->assertSame(1, DB::table('series_facturacion')->where('id', $serie)->value('correlativo_actual'));
+    }
+
+    public function test_fallo_de_auditoria_revierte_emision(): void
+    {
+        $this->ingresar('administrador', true);
+        $prodUnd = $this->postJson(self::API.'/productos', [
+            'codigo' => 'GAN-RB', 'nombre' => 'Por cabeza', 'tipo' => 'GANADO', 'unidad_medida_id' => $this->und, 'precio' => '15000.0000',
+        ])->assertCreated()->json('data.id');
+        $serie = $this->postJson(self::API.'/series', ['prefijo' => 'RBF'])->assertCreated()->json('data.id');
+        $cliente = $this->postJson(self::API.'/clientes', ['nombre' => 'Cliente RB'])->assertCreated()->json('data.id');
+
+        $f3 = $this->postJson(self::API.'/facturas', [
+            'serie_facturacion_id' => $serie, 'cliente_id' => $cliente,
+            'detalles' => [['producto_id' => $prodUnd, 'animal_id' => $this->novillo, 'cantidad' => '1']],
+        ])->assertCreated()->json('data.id');
+
+        $this->instance(Auditoria::class, new class extends Auditoria
+        {
+            public function registrar(string $modulo, string $accion, ?User $actor, ?string $tabla, ?int $registro, ?array $antes, ?array $despues): void
+            {
+                if ($modulo === 'FACTURACION' && $accion === 'EMITIR') {
+                    throw new RuntimeException('Fallo simulado de emisión.');
+                }
+                parent::registrar($modulo, $accion, $actor, $tabla, $registro, $antes, $despues);
+            }
+        });
+
+        $this->postJson(self::API."/facturas/$f3/emitir", ['clave_emision' => (string) Str::uuid()])->assertStatus(500);
+        $this->assertSame('BORRADOR', DB::table('facturas')->where('id', $f3)->value('estado'));
+        $this->assertSame(0, DB::table('series_facturacion')->where('id', $serie)->value('correlativo_actual'));
+        $this->assertSame('ACTIVO', DB::table('animales')->where('id', $this->novillo)->value('estado'));
+    }
+
+    public function test_emision_en_blade(): void
+    {
+        $this->ingresar('administrador', false);
+        $cliente = DB::table('clientes')->insertGetId(['nombre' => 'Cliente Web']);
+        $serie = DB::table('series_facturacion')->insertGetId(['prefijo' => 'WEB']);
+        $prod = DB::table('productos')->insertGetId([
+            'codigo' => 'LCH-W', 'nombre' => 'Leche', 'tipo' => 'LECHE', 'unidad_medida_id' => $this->l, 'precio' => '20.0000',
+        ]);
+        $this->post('/facturacion/facturas', [
+            'serie_facturacion_id' => $serie, 'cliente_id' => $cliente,
+            'detalles' => [['producto_id' => $prod, 'entrega_leche_id' => $this->entrega, 'cantidad' => '5.000000']],
+        ])->assertRedirect();
+        $id = DB::table('facturas')->value('id');
+        $this->post("/facturacion/facturas/$id/emitir", ['clave_emision' => (string) Str::uuid()])
+            ->assertRedirect("/facturacion/facturas/$id");
+        $this->get("/facturacion/facturas/$id")->assertOk()->assertSee('Emitida')->assertSee('WEB-00000001');
+    }
 }

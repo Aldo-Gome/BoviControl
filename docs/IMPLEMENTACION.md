@@ -1,8 +1,8 @@
 # Plan de implementación
 
-## Tarea vigente · emisión de facturas (16b)
+## Tarea vigente · cobros, reversos y anulación de facturas (16c)
 
-Tras el cierre y commit del primer avance de facturación (16a), implementar la emisión transaccional de facturas en Blade, API y Postman con bloqueos en orden estable (factura, serie, animales y entregas), asignación de correlativo, congelamiento de cliente y líneas, aplicación de leche y venta de ganado con cierre de ubicación, cubriendo V09, venta de V10 y V11.
+Tras el cierre y commit de la emisión (16b), implementar pagos parciales y totales, rechazo de sobrepago, reversos de cobro y anulación de borradores y facturas emitidas con liberación de leche y retorno físico de ganado en Blade, API y Postman, completando V10 y V12 antes de la conciliación final (V13).
 
 Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas de aceptación y resultado esperado. Al terminar un avance, registrar resultados y pendientes y proponer un commit independiente para que el usuario lo realice. La revisión documental y las entregas parciales no equivalen al cierre del módulo.
 
@@ -23,6 +23,7 @@ Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas
 | 15a | Producción lechera, primer avance | Borradores, consulta, disponibilidad derivada y confirmación en Blade, API y Postman. Falta anulación en 15b. |
 | 15b | Anulación de producción lechera | Validada en Blade, API y Postman. V08 completo con bloqueo de entregas facturadas y rollback. |
 | 16a | Facturación, catálogos y borradores | Clientes, productos, series, métodos y borradores HNL verificados en Blade, API y Postman. Falta emisión (16b) y cobros/anulación (16c). |
+| 16b | Emisión de facturas | Correlativo, congelamiento, aplicación de leche (V09), venta de ganado (V10) e idempotencia/rollback (V11) verificados. Falta cobros y anulación (16c). |
 
 ## Criterios de cierre por módulo
 

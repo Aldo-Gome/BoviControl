@@ -27,6 +27,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/facturas', 'store')->name('facturas.store');
         Route::get('/facturas/{factura}', 'show')->whereNumber('factura')->name('facturas.show');
         Route::put('/facturas/{factura}', 'update')->whereNumber('factura')->name('facturas.update');
+        Route::post('/facturas/{factura}/emitir', 'emitir')->whereNumber('factura')->name('facturas.emitir');
         Route::get('/clientes', 'clientes')->name('clientes.index');
         Route::post('/clientes', 'crearCliente')->name('clientes.store');
         Route::get('/clientes/{cliente}', 'cliente')->whereNumber('cliente')->name('clientes.show');
