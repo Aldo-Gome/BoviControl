@@ -5,7 +5,7 @@
     <h1>Entrega de leche #{{ $entrega->id }}</h1>
     <section>
         <p><strong>{{ ucfirst(strtolower($entrega->estado)) }}</strong>
-            · {{ $entrega->lote?->nombre }}
+            · {{ $entrega->loteGanado?->nombre ?? $entrega->lote?->nombre }}
             · {{ $entrega->fecha }} · Turno {{ $entrega->turno }} (corte {{ $corteLocal }} hora de la finca)</p>
         <p>Producción total: <strong>{{ \Brick\Math\BigDecimal::of((string) $resumen['produccion'])->toScale(2, \Brick\Math\RoundingMode::HalfUp) }} L</strong>
             · Aplicados: {{ \Brick\Math\BigDecimal::of((string) $resumen['litros_aplicados'])->toScale(2, \Brick\Math\RoundingMode::HalfUp) }} L

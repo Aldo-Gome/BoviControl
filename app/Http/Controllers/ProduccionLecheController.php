@@ -9,8 +9,11 @@ use App\Http\Requests\ListarEntregasLecheRequest;
 use App\Models\Animal;
 use App\Models\EntregaLeche;
 use App\Models\Lote;
+use App\Models\LoteGanado;
 use App\Services\ProduccionLeche;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class ProduccionLecheController extends Controller
@@ -22,13 +25,14 @@ class ProduccionLecheController extends Controller
         return view('leche.index', [
             'lista' => $this->leche->listar($request->validated()),
             'filtros' => $request->validated(),
+            'grupos' => LoteGanado::orderBy('nombre')->get(['id', 'nombre']),
             'lotes' => Lote::withTrashed()->orderBy('nombre')->get(['id', 'nombre', 'estado']),
         ]);
     }
 
     public function show(EntregaLeche $entrega): View
     {
-        $entrega->load('lote');
+        $entrega->load(['lote', 'loteGanado']);
 
         return view('leche.detalle', [
             'entrega' => $entrega,
@@ -52,9 +56,18 @@ class ProduccionLecheController extends Controller
             'detalles' => $detalles,
             'fecha' => $entrega ? $entrega->fecha : now($this->leche->zona())->toDateString(),
             'lotes' => Lote::where('estado', 1)->orderBy('nombre')->get(['id', 'nombre']),
+            'grupos' => LoteGanado::where('estado', 1)->orderBy('nombre')->get(['id', 'nombre']),
             'vacas' => Animal::where('estado', 'ACTIVO')->where('sexo', 'H')->orderBy('arete')->get(['id', 'arete', 'alias']),
             'cortes' => config('bovicontrol.leche.cortes'),
         ]);
+    }
+
+    public function vacas(Request $request, LoteGanado $grupo): JsonResponse
+    {
+        abort_unless($grupo->estado, 404);
+        $datos = $request->validate(['fecha' => ['required', 'date_format:Y-m-d']]);
+
+        return response()->json(['data' => $this->leche->vacasDelLote($grupo, $datos['fecha'])->modelKeys()]);
     }
 
     public function store(EntregaLecheRequest $request): RedirectResponse

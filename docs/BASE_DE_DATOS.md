@@ -22,6 +22,12 @@ Verificar en pruebas el estado de migraciones, la paridad de las 27 definiciones
 - Cada línea facturada de leche referencia una entrega confirmada. Varias líneas pueden consumir una entrega hasta los litros disponibles. Al anular la factura se liberan litros y se conservan sus referencias históricas.
 - Emitir, cobrar y anular son transacciones. Los comprobantes emitidos mantienen el número y los datos congelados. Los pagos se revierten con contrapartidas. El servicio controla estados, reintentos, bloqueos y auditoría según el diseño.
 
+## Evolución · clasificación de ganado
+
+La migración 09 crea `lotes_ganado` y `lote_ganado_animal`. Las tablas basales `lotes` y `historial_lotes` mantienen la ubicación física, sus cupos y traslados. Un animal puede pertenecer a varias clasificaciones operativas; se impide que la misma vaca se confirme dos veces en el mismo día y turno.
+
+En `entregas_leche` el nuevo `lote_ganado_id` permite registrar un ordeño por clasificación. Los registros anteriores conservan `lote_id`. Un CHECK exige exactamente uno de los dos orígenes y el índice del lote de ganado asegura una sola entrega vigente por fecha y turno. El ordeño nuevo consulta miembros actuales y el registro confirmado conserva sus detalles originales. La huella siguiente corresponde a las 27 tablas basales.
+
 ## Huella para la comparación
 
 | Indicador funcional | Esperado |

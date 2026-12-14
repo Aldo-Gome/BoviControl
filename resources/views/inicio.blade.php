@@ -38,9 +38,15 @@
                     </span>
                     <span class="card-pill">Cupos</span>
                 </div>
-                <strong>Potreros y lotes</strong>
+                <strong>Potreros y corrales</strong>
                 <span class="desc">Cupos, ocupación actual, traslados e historial de ubicación.</span>
                 <span class="modulo-cta">Entrar →</span>
+            </a>
+        @endcan
+        @can('operar', App\Models\Lote::class)
+            <a class="herbit-card" style="--card-idx: {{ $idx++ }}" href="{{ route('lotes-ganado.index') }}">
+                <strong>Lotes de ganado</strong>
+                <span>Clasificación de animales para el ordeño</span>
             </a>
         @endcan
         @can('consultar', App\Models\Insumo::class)

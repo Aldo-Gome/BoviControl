@@ -89,6 +89,47 @@ class ProduccionLecheTest extends TestCase
         ]);
     }
 
+    public function test_lote_de_ganado_agrupa_vacas_de_distintos_potreros_y_no_mueve_sus_ubicaciones(): void
+    {
+        $this->ingresar('administrador');
+        $entrada = ['nombre' => 'Ordeño del día', 'estado' => true, 'animales' => [$this->vaca1, $this->vaca2, $this->macho]];
+        $grupo = $this->postJson('/api/v1/lotes-ganado', $entrada)->assertCreated()
+            ->assertJsonCount(3, 'data.animales')->json('data.id');
+        $this->getJson("/api/v1/lotes-ganado/$grupo/vacas?fecha=2026-12-13")->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $this->vaca1)->assertJsonPath('data.1.id', $this->vaca2);
+        $base = ['fecha' => '2026-12-13', 'turno' => 'PM', 'lote_ganado_id' => $grupo];
+        $this->postJson(self::API, $base + ['lote_id' => $this->loteA])->assertUnprocessable();
+        $this->postJson(self::API, $base + ['detalles' => [['animal_id' => $this->macho, 'litros_producidos' => '1']]])->assertUnprocessable();
+        $ordeño = $this->postJson(self::API, $base + ['detalles' => [
+            ['animal_id' => $this->vaca1, 'litros_producidos' => '4'],
+            ['animal_id' => $this->vaca2, 'litros_producidos' => '5'],
+        ]])->assertCreated()->assertJsonPath('data.lote_ganado.nombre', 'Ordeño del día')->json('data.id');
+        $confirmar = ['clave_confirmacion' => (string) Str::uuid()];
+        $this->postJson(self::API."/$ordeño/confirmar", $confirmar)->assertOk()->assertJsonPath('data.produccion', '9.000000');
+        $this->putJson("/api/v1/lotes-ganado/$grupo", ['animales' => [$this->vaca1]] + $entrada)->assertOk();
+        $this->getJson(self::API."/$ordeño")->assertJsonCount(2, 'data.detalles');
+        $this->assertDatabaseHas('historial_lotes', ['animal_id' => $this->vaca1, 'lote_id' => $this->loteB, 'fecha_salida' => null]);
+        $this->assertDatabaseHas('historial_lotes', ['animal_id' => $this->vaca2, 'lote_id' => $this->loteA, 'fecha_salida' => null]);
+    }
+
+    public function test_blade_presenta_lotes_de_ganado_y_carga_vacas_elegibles(): void
+    {
+        $this->ingresar('administrador', false);
+        $this->get('/lotes-ganado/nuevo')->assertOk();
+        $this->post('/lotes-ganado', ['nombre' => 'Ordeño', 'estado' => '1', 'animales' => [$this->vaca2]])
+            ->assertSessionHasNoErrors();
+        $grupo = DB::table('lotes_ganado')->where('nombre', 'Ordeño')->value('id');
+        $this->get('/lotes-ganado')->assertOk()->assertSee('Editar lote Ordeño');
+        $this->get("/lotes-ganado/$grupo")->assertOk()->assertSee('Editar lote Ordeño')->assertSee('LCH-02');
+        $this->put("/lotes-ganado/$grupo", ['nombre' => 'Ordeño actualizado', 'estado' => '1', 'animales' => [$this->vaca1]])
+            ->assertRedirect("/lotes-ganado/$grupo")->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('lotes_ganado', ['id' => $grupo, 'nombre' => 'Ordeño actualizado']);
+        $this->assertDatabaseMissing('lote_ganado_animal', ['lote_ganado_id' => $grupo, 'animal_id' => $this->vaca2]);
+        $this->get('/produccion-leche/nueva')->assertOk()->assertSee('Lote de ganado')->assertSee('Ordeño');
+        $this->getJson("/produccion-leche/vacas-del-lote/$grupo?fecha=2026-12-13")
+            ->assertOk()->assertExactJson(['data' => [$this->vaca1]]);
+    }
+
     private function ingresar(string $rol = 'operador', bool $api = true): User
     {
         Auth::forgetGuards();
@@ -139,7 +180,7 @@ class ProduccionLecheTest extends TestCase
         ])->assertRedirect();
 
         $id = DB::table('entregas_leche')->value('id');
-        $this->get("/produccion-leche/$id")->assertOk()->assertSee('12.500000 L');
+        $this->get("/produccion-leche/$id")->assertOk()->assertSee('12.50 L');
 
         $this->put("/produccion-leche/$id", [
             'fecha' => '2026-12-13',
@@ -155,7 +196,7 @@ class ProduccionLecheTest extends TestCase
             'clave_confirmacion' => (string) Str::uuid(),
         ])->assertRedirect("/produccion-leche/$id");
 
-        $this->get("/produccion-leche/$id")->assertOk()->assertSee('Confirmada')->assertSee('20.750000 L');
+        $this->get("/produccion-leche/$id")->assertOk()->assertSee('Confirmada')->assertSee('20.75 L');
         $this->get('/produccion-leche?turno=AM&estado=CONFIRMADA')->assertOk()->assertSee("Entrega #$id");
     }
 

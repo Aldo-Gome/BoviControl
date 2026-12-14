@@ -53,7 +53,7 @@ class ProduccionLecheController extends Controller
     private function recurso(EntregaLeche $entrega): EntregaLecheResource
     {
         $resumen = $this->leche->resumen($entrega);
-        $entrega->loadMissing('lote');
+        $entrega->loadMissing(['lote', 'loteGanado']);
         $entrega->setAttribute('produccion_total', $resumen['produccion']);
         $entrega->setAttribute('litros_aplicados_total', $resumen['litros_aplicados']);
         $entrega->setRelation('detalle', $this->leche->detalle($entrega));

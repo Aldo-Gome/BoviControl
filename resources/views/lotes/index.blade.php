@@ -1,5 +1,5 @@
 @extends('base')
-@section('titulo', 'Potreros y lotes')
+@section('titulo', 'Potreros y corrales')
 @section('contenido')
     @php
         $activosPagina = $lista->where('estado', true)->count();
@@ -11,7 +11,7 @@
     <div class="page-head">
         <div>
             <a class="pill-volver" href="{{ route('inicio') }}">← Volver al inicio</a>
-            <h1>Potreros y lotes</h1>
+            <h1>Potreros y corrales</h1>
             <p class="page-sub">Capacidad instalada, ocupación actual y trazabilidad de traslados.</p>
         </div>
     </div>

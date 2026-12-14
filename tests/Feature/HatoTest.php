@@ -127,7 +127,9 @@ class HatoTest extends TestCase
         $cria = Animal::where('arete', 'HN-003')->sole();
         $this->assertSame('ACTIVO', $cria->estado);
         $this->assertSame($actor->id, $cria->created_by);
-        $this->get('/hato?buscar=Estrella')->assertOk()->assertSee('32.123456 kg')->assertSee('HN-001')->assertSee('HN-002');
+        $this->get('/hato?buscar=Estrella')->assertOk()->assertSee('HN-003')->assertSee('Estrella');
+        $this->get("/hato/$cria->id")->assertOk()->assertSee('32.12 kg')->assertSee('HN-001')->assertSee('HN-002');
+        $this->assertSame('32.123456', $cria->peso_inicial_kg);
         $this->get('/hato?buscar=HN-001')->assertDontSee('Estrella');
         $evento = DB::table('auditorias')->where('registro_id', $cria->id)->where('tabla', 'animales')->sole();
         $this->assertSame('HATO', $evento->modulo);

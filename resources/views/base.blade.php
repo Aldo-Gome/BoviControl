@@ -34,7 +34,8 @@
                 <a href="{{ route('hato') }}" @if(request()->routeIs('hato*')) aria-current="page" @endif>Hato</a>
             @endcan
             @can('operar', App\Models\Lote::class)
-                <a href="{{ route('lotes.index') }}" @if(request()->routeIs('lotes*', 'ubicaciones*')) aria-current="page" @endif>Lotes</a>
+                <a href="{{ route('lotes.index') }}" @if(request()->routeIs('lotes.*', 'ubicaciones.*')) aria-current="page" @endif>Potreros y corrales</a>
+                <a href="{{ route('lotes-ganado.index') }}" @if(request()->routeIs('lotes-ganado.*')) aria-current="page" @endif>Lotes de ganado</a>
             @endcan
             @can('consultar', App\Models\Insumo::class)
                 <a href="{{ route('insumos.index') }}" @if(request()->routeIs('insumos*', 'bodega*')) aria-current="page" @endif>Bodega</a>

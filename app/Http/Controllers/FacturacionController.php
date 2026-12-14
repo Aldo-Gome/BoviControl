@@ -78,7 +78,7 @@ class FacturacionController extends Controller
             'clientes' => Cliente::where('estado', 1)->orderBy('nombre')->get(),
             'productos' => Producto::with('unidad')->where('estado', 1)->orderBy('nombre')->get(),
             'animales' => Animal::where('estado', 'ACTIVO')->orderBy('arete')->get(['id', 'arete', 'alias']),
-            'entregas' => EntregaLeche::with('lote')->where('estado', 'CONFIRMADA')->orderByDesc('fecha')->orderByDesc('id')->get(),
+            'entregas' => EntregaLeche::with(['lote', 'loteGanado'])->where('estado', 'CONFIRMADA')->orderByDesc('fecha')->orderByDesc('id')->get(),
         ]);
     }
 

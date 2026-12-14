@@ -123,7 +123,7 @@ class BodegaTest extends TestCase
         $this->get($url)->assertOk()->assertSee('Registrar movimiento');
         $this->get("$url/editar")->assertOk()->assertSee('Concentrado');
         $this->post("$url/movimientos", $this->movimiento('500'))->assertRedirect($url);
-        $this->get($url)->assertOk()->assertSee('0.500000 KG')->assertSee('COMPRA');
+        $this->get($url)->assertOk()->assertSee('0.50 KG')->assertSee('COMPRA');
         $this->assertDatabaseHas('auditorias', ['tabla' => 'movimientos_inventario', 'accion' => 'COMPRA', 'origen' => 'WEB']);
     }
 
@@ -240,7 +240,7 @@ class BodegaTest extends TestCase
         $this->post("$url/movimientos/$original/reversos", ['clave_operacion' => (string) Str::uuid()])->assertSessionHasErrors('motivo');
         $this->post("$url/movimientos/$original/reversos", $this->motivo())->assertRedirect($url);
         $this->get($url)->assertOk()->assertSee("Contrapartida de #$original")->assertSee('Revertido por #')
-            ->assertSee('0.000000 KG')->assertDontSee("Revertir asiento #$original");
+            ->assertSee('0.00 KG')->assertDontSee("Revertir asiento #$original");
         $this->assertDatabaseHas('auditorias', ['tabla' => 'movimientos_inventario', 'origen' => 'WEB', 'accion' => 'REVERSO']);
     }
 

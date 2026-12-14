@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Animal;
 use App\Models\EntregaLeche;
 use App\Models\Lote;
+use App\Models\LoteGanado;
 use App\Models\User;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
@@ -39,7 +40,7 @@ class ProduccionLeche
 
     public function listar(array $filtros): LengthAwarePaginator
     {
-        $consulta = EntregaLeche::query()->with('lote')
+        $consulta = EntregaLeche::query()->with(['lote', 'loteGanado'])
             ->select('entregas_leche.*')
             ->selectSub(
                 DB::table('detalles_entregas_leche')
@@ -58,6 +59,9 @@ class ProduccionLeche
 
         if (isset($filtros['lote_id'])) {
             $consulta->where('lote_id', $filtros['lote_id']);
+        }
+        if (isset($filtros['lote_ganado_id'])) {
+            $consulta->where('lote_ganado_id', $filtros['lote_ganado_id']);
         }
         if (isset($filtros['turno'])) {
             $consulta->where('turno', $filtros['turno']);
@@ -118,13 +122,17 @@ class ProduccionLeche
             $entrega = $id ? EntregaLeche::lockForUpdate()->findOrFail($id) : new EntregaLeche;
             $this->exigirBorrador($entrega);
 
-            if (! Lote::whereKey($datos['lote_id'])->where('estado', 1)->sharedLock()->first(['id'])) {
-                throw ValidationException::withMessages(['lote_id' => 'Selecciona un lote activo.']);
+            $grupoId = isset($datos['lote_ganado_id']) ? (int) $datos['lote_ganado_id'] : null;
+            $loteId = isset($datos['lote_id']) ? (int) $datos['lote_id'] : null;
+            $campo = $grupoId ? 'lote_ganado_id' : 'lote_id';
+            $origen = $grupoId ? LoteGanado::query() : Lote::query();
+            if (! $origen->whereKey($grupoId ?? $loteId)->where('estado', 1)->sharedLock()->first(['id'])) {
+                throw ValidationException::withMessages([$campo => 'Selecciona una agrupación o ubicación activa.']);
             }
 
             $fecha = $datos['fecha'];
             $turno = $datos['turno'];
-            $conflicto = EntregaLeche::where('lote_id', $datos['lote_id'])
+            $conflicto = EntregaLeche::where($campo, $grupoId ?? $loteId)
                 ->where('fecha', $fecha)
                 ->where('turno', $turno)
                 ->where('estado', '<>', 'ANULADA')
@@ -135,13 +143,14 @@ class ProduccionLeche
                 $this->conflicto('turno', 'Ya existe una entrega vigente para ese lote, fecha y turno.');
             }
 
-            $detalles = $this->normalizar((int) $datos['lote_id'], $fecha, $turno, $datos['detalles'] ?? []);
-            $campos = ['fecha', 'lote_id', 'turno', 'estado'];
+            $detalles = $this->normalizar($loteId, $grupoId, $fecha, $turno, $datos['detalles'] ?? []);
+            $campos = ['fecha', 'lote_id', 'lote_ganado_id', 'turno', 'estado'];
             $antes = $id ? $entrega->only($campos) + ['detalles' => $this->filas($entrega)->get()->all()] : null;
 
             $entrega->forceFill([
                 'fecha' => $fecha,
-                'lote_id' => $datos['lote_id'],
+                'lote_id' => $loteId,
+                'lote_ganado_id' => $grupoId,
                 'turno' => $turno,
                 'estado' => 'BORRADOR',
                 $id ? 'updated_by' : 'created_by' => $actor->id,
@@ -176,7 +185,7 @@ class ProduccionLeche
                 $entrega->only($campos) + ['detalles' => $detalles]
             );
 
-            return $entrega->load('lote');
+            return $entrega->load(['lote', 'loteGanado']);
         }, 3);
     }
 
@@ -187,8 +196,9 @@ class ProduccionLeche
             $entrega = EntregaLeche::lockForUpdate()->findOrFail($id);
             $this->exigirBorrador($entrega);
 
-            if (! Lote::whereKey($entrega->lote_id)->where('estado', 1)->sharedLock()->first(['id'])) {
-                $this->conflicto('lote_id', 'El lote dejó de estar activo.');
+            $origen = $entrega->lote_ganado_id ? LoteGanado::query() : Lote::query();
+            if (! $origen->whereKey($entrega->lote_ganado_id ?? $entrega->lote_id)->where('estado', 1)->sharedLock()->first(['id'])) {
+                $this->conflicto($entrega->lote_ganado_id ? 'lote_ganado_id' : 'lote_id', 'La agrupación o ubicación dejó de estar activa.');
             }
 
             $detalles = $this->filas($entrega)->sharedLock()->get();
@@ -227,7 +237,7 @@ class ProduccionLeche
                 ]
             );
 
-            return $entrega->load('lote');
+            return $entrega->load(['lote', 'loteGanado']);
         }, 3);
     }
 
@@ -268,25 +278,16 @@ class ProduccionLeche
                 $cambios
             );
 
-            return $entrega->load('lote');
+            return $entrega->load(['lote', 'loteGanado']);
         }, 3);
     }
 
-    private function normalizar(int $loteId, string $fecha, string $turno, array $detalles): array
+    private function normalizar(?int $loteId, ?int $grupoId, string $fecha, string $turno, array $detalles): array
     {
         $ids = array_values(array_unique(array_column($detalles, 'animal_id')));
         $animales = Animal::whereKey($ids)->where('estado', 'ACTIVO')->get()->keyBy('id');
         $corte = $this->puntoCorteUtc($fecha, $turno);
-        $ubicados = $ids
-            ? DB::table('historial_lotes')
-                ->where('lote_id', $loteId)
-                ->whereIn('animal_id', $ids)
-                ->where('fecha_ingreso', '<=', $corte)
-                ->where(fn ($q) => $q->whereNull('fecha_salida')->orWhere('fecha_salida', '>', $corte))
-                ->sharedLock()
-                ->pluck('animal_id')
-                ->flip()
-            : collect();
+        $ubicados = $this->miembros($loteId, $grupoId, $ids, $corte)->flip();
 
         $filas = [];
         $vistos = [];
@@ -305,7 +306,7 @@ class ProduccionLeche
                 throw ValidationException::withMessages(["detalles.$i.animal_id" => 'La fecha de nacimiento no puede ser posterior al día de ordeño.']);
             }
             if (! $ubicados->has($animalId)) {
-                throw ValidationException::withMessages(["detalles.$i.animal_id" => 'La vaca no pertenece al lote en el punto de corte del turno.']);
+                throw ValidationException::withMessages(["detalles.$i.animal_id" => 'La vaca no pertenece al lote de ganado o a la ubicación registrada para el turno.']);
             }
 
             $litros = BigDecimal::of((string) $detalle['litros_producidos'])->toScale(6);
@@ -344,17 +345,10 @@ class ProduccionLeche
         }
 
         $corte = $this->puntoCorteUtc($entrega->fecha, $entrega->turno);
-        $ubicados = DB::table('historial_lotes')
-            ->where('lote_id', $entrega->lote_id)
-            ->whereIn('animal_id', $ids->all())
-            ->where('fecha_ingreso', '<=', $corte)
-            ->where(fn ($q) => $q->whereNull('fecha_salida')->orWhere('fecha_salida', '>', $corte))
-            ->sharedLock()
-            ->pluck('animal_id')
-            ->unique();
+        $ubicados = $this->miembros($entrega->lote_id, $entrega->lote_ganado_id, $ids->all(), $corte);
 
         if ($ubicados->count() !== $ids->count()) {
-            $this->conflicto('detalles', 'Todas las vacas deben pertenecer al lote en el punto de corte del turno.');
+            $this->conflicto('detalles', 'Todas las vacas deben pertenecer al lote de ganado o a la ubicación registrada para el turno.');
         }
 
         $duplicado = DB::table('detalles_entregas_leche as d')
@@ -370,6 +364,26 @@ class ProduccionLeche
         if ($duplicado) {
             $this->conflicto('detalles', 'Una o más vacas ya fueron confirmadas en otra entrega del mismo día y turno.');
         }
+    }
+
+    public function vacasDelLote(LoteGanado $grupo, string $fecha): Collection
+    {
+        return $grupo->animales()->where('animales.estado', 'ACTIVO')->where('sexo', 'H')
+            ->where(fn ($q) => $q->whereNull('fecha_nacimiento')->orWhere('fecha_nacimiento', '<=', $fecha))
+            ->orderBy('arete')->get(['animales.id', 'arete', 'alias']);
+    }
+
+    private function miembros(?int $loteId, ?int $grupoId, array $ids, string $corte): Collection
+    {
+        if ($grupoId !== null) {
+            return DB::table('lote_ganado_animal')->where('lote_ganado_id', $grupoId)
+                ->whereIn('animal_id', $ids)->sharedLock()->pluck('animal_id');
+        }
+
+        return DB::table('historial_lotes')->where('lote_id', $loteId)->whereIn('animal_id', $ids)
+            ->where('fecha_ingreso', '<=', $corte)
+            ->where(fn ($q) => $q->whereNull('fecha_salida')->orWhere('fecha_salida', '>', $corte))
+            ->sharedLock()->pluck('animal_id')->unique();
     }
 
     private function filas(EntregaLeche $entrega): Builder

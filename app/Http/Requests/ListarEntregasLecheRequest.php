@@ -10,6 +10,7 @@ class ListarEntregasLecheRequest extends FormRequest
     {
         return [
             'lote_id' => ['nullable', 'integer', 'min:1'],
+            'lote_ganado_id' => ['nullable', 'integer', 'min:1'],
             'turno' => ['nullable', 'in:AM,PM'],
             'estado' => ['nullable', 'in:BORRADOR,CONFIRMADA,ANULADA'],
             'fecha_desde' => ['nullable', 'date_format:Y-m-d'],

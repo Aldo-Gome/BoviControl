@@ -5,6 +5,7 @@ use App\Http\Controllers\BodegaController;
 use App\Http\Controllers\FacturacionController;
 use App\Http\Controllers\HatoController;
 use App\Http\Controllers\LoteController;
+use App\Http\Controllers\LoteGanadoController;
 use App\Http\Controllers\ProduccionLecheController;
 use App\Http\Controllers\SesionController;
 use App\Http\Controllers\UsuarioController;
@@ -24,6 +25,13 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', AccesoVigente::class])->group(function () {
+    Route::prefix('lotes-ganado')->controller(LoteGanadoController::class)->can('operar', Lote::class)->group(function () {
+        Route::get('/', 'index')->name('lotes-ganado.index');
+        Route::get('/nuevo', 'formulario')->can('administrar', Lote::class)->name('lotes-ganado.nuevo');
+        Route::get('/{grupo}', 'show')->whereNumber('grupo')->name('lotes-ganado.show');
+        Route::post('/', 'store')->can('administrar', Lote::class)->name('lotes-ganado.store');
+        Route::put('/{grupo}', 'update')->whereNumber('grupo')->can('administrar', Lote::class)->name('lotes-ganado.update');
+    });
     Route::prefix('facturacion')->controller(FacturacionController::class)->can('operar', Factura::class)->group(function () {
         Route::get('/', 'index')->name('facturacion.index');
         Route::get('/facturas/nueva', 'formulario')->name('facturacion.nueva');
@@ -53,6 +61,7 @@ Route::middleware(['auth', AccesoVigente::class])->group(function () {
     Route::prefix('produccion-leche')->controller(ProduccionLecheController::class)->can('operar', EntregaLeche::class)->group(function () {
         Route::get('/', 'index')->name('leche.index');
         Route::get('/nueva', 'formulario')->name('leche.nueva');
+        Route::get('/vacas-del-lote/{grupo}', 'vacas')->whereNumber('grupo')->name('leche.vacas');
         Route::get('/{entrega}', 'show')->whereNumber('entrega')->name('leche.show');
         Route::get('/{entrega}/editar', 'formulario')->whereNumber('entrega')->name('leche.editar');
         Route::post('/', 'store')->name('leche.store');

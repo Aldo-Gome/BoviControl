@@ -104,7 +104,7 @@ class LotesTest extends TestCase
         $norte = $this->lote();
         $sur = $this->lote('Sur');
         $url = "/hato/$a/ubicaciones";
-        $this->get('/inicio')->assertSee('Potreros y lotes');
+        $this->get('/inicio')->assertSee('Potreros y corrales');
         $this->get('/lotes?tipo=POTRERO')->assertOk()->assertSee('Norte')->assertDontSee('Nuevo lote');
         $this->post('/lotes', [])->assertForbidden();
         $this->get($url)->assertOk()->assertSee('Registrar ingreso');

@@ -1,7 +1,7 @@
 @extends('base')
 @section('titulo', 'Ficha de lote')
 @section('contenido')
-    <a href="{{ route('lotes.index') }}">← Potreros y lotes</a>
+    <a href="{{ route('lotes.index') }}">← Potreros y corrales</a>
     <h1>{{ $lote->nombre }}</h1>
     <section>
         <p>{{ ucfirst(strtolower($lote->tipo)) }} · {{ $lote->estado ? 'Activo' : 'Inactivo' }}</p>

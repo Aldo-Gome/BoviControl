@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\BodegaController;
 use App\Http\Controllers\Api\V1\CatalogoHatoController;
 use App\Http\Controllers\Api\V1\FacturacionController;
 use App\Http\Controllers\Api\V1\LoteController;
+use App\Http\Controllers\Api\V1\LoteGanadoController;
 use App\Http\Controllers\Api\V1\ProduccionLecheController;
 use App\Http\Controllers\Api\V1\UsuarioController;
 use App\Models\Animal;
@@ -20,6 +21,13 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('/', fn () => response()->json(['data' => ['version' => 'v1']]))->name('version');
+    Route::prefix('lotes-ganado')->middleware('api.privada')->controller(LoteGanadoController::class)->can('operar', Lote::class)->group(function () {
+        Route::get('/', 'index')->name('lotes-ganado.index');
+        Route::get('/{grupo}', 'show')->whereNumber('grupo')->name('lotes-ganado.show');
+        Route::get('/{grupo}/vacas', 'vacas')->whereNumber('grupo')->name('lotes-ganado.vacas');
+        Route::post('/', 'store')->can('administrar', Lote::class)->name('lotes-ganado.store');
+        Route::put('/{grupo}', 'update')->whereNumber('grupo')->can('administrar', Lote::class)->name('lotes-ganado.update');
+    });
     Route::post('/login', [AutenticacionController::class, 'login'])->middleware('throttle:api-login')->name('login');
 
     Route::prefix('facturacion')->name('facturacion.')->middleware('api.privada')->can('operar', Factura::class)->controller(FacturacionController::class)->group(function () {

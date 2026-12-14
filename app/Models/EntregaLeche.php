@@ -17,6 +17,11 @@ class EntregaLeche extends Model
         return $this->belongsTo(Lote::class)->withTrashed();
     }
 
+    public function loteGanado(): BelongsTo
+    {
+        return $this->belongsTo(LoteGanado::class);
+    }
+
     public function detalles(): HasMany
     {
         return $this->hasMany(DetalleEntregaLeche::class, 'entrega_leche_id');

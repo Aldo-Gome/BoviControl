@@ -15,8 +15,9 @@ class EntregaLecheResource extends JsonResource
         $produccion = BigDecimal::of((string) ($this->produccion_total ?? 0))->toScale(6);
         $aplicados = BigDecimal::of((string) ($this->litros_aplicados_total ?? 0))->toScale(6);
 
-        return $this->resource->only(['id', 'fecha', 'lote_id', 'turno', 'estado']) + [
+        return $this->resource->only(['id', 'fecha', 'lote_id', 'lote_ganado_id', 'turno', 'estado']) + [
             'lote' => $this->whenLoaded('lote', fn () => $this->lote?->only(['id', 'nombre'])),
+            'lote_ganado' => $this->whenLoaded('loteGanado', fn () => $this->loteGanado?->only(['id', 'nombre'])),
             'corte_local' => app(ProduccionLeche::class)->horaCorte($this->turno),
             'produccion' => (string) $produccion,
             'litros_aplicados' => (string) $aplicados,

@@ -11,7 +11,7 @@
             fn (\Brick\Math\BigDecimal $suma, $e) => $suma->plus((string) ($e->produccion_total ?? 0))->minus((string) ($e->litros_aplicados_total ?? 0)),
             \Brick\Math\BigDecimal::zero()
         )->toScale(2, \Brick\Math\RoundingMode::HalfUp);
-        $hayFiltros = !empty($filtros['lote_id']) || !empty($filtros['turno']) || !empty($filtros['estado']) || !empty($filtros['fecha_desde']) || !empty($filtros['fecha_hasta']);
+        $hayFiltros = !empty($filtros['lote_ganado_id']) || !empty($filtros['lote_id']) || !empty($filtros['turno']) || !empty($filtros['estado']) || !empty($filtros['fecha_desde']) || !empty($filtros['fecha_hasta']);
     @endphp
 
     <div class="page-head">
@@ -81,11 +81,19 @@
             x-data="{ enviando: false }"
             @submit="enviando = true"
         >
-            <label>Lote
+            <label>Ubicación histórica
                 <select name="lote_id">
                     <option value="">Todos</option>
                     @foreach($lotes as $lote)
                         <option value="{{ $lote->id }}" @selected(($filtros['lote_id'] ?? '') == $lote->id)>{{ $lote->nombre }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label>Lote de ganado
+                <select name="lote_ganado_id">
+                    <option value="">Todos</option>
+                    @foreach($grupos as $grupo)
+                        <option value="{{ $grupo->id }}" @selected(($filtros['lote_ganado_id'] ?? '') == $grupo->id)>{{ $grupo->nombre }}</option>
                     @endforeach
                 </select>
             </label>
@@ -148,7 +156,7 @@
                                 </td>
                                 <td>{{ $entrega->fecha }}</td>
                                 <td><strong>{{ $entrega->turno }}</strong></td>
-                                <td>{{ $entrega->lote?->nombre ?? '—' }}</td>
+                                <td>{{ $entrega->loteGanado?->nombre ?? $entrega->lote?->nombre ?? '—' }}</td>
                                 <td>
                                     <span class="badge {{ $badgeClase }}">{{ ucfirst(strtolower($entrega->estado)) }}</span>
                                 </td>

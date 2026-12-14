@@ -18,6 +18,14 @@ Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores 
 
 **Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7`, autenticación en `b39bcba` y usuarios y roles en `9fe6273`. CRUD del hato en `c01292c`. Colección inicial en `3c9c927`. La etapa 12 quedó en `7307cba`. El primer avance de bodega quedó en `a1561ac`. Los reversos de bodega quedaron en `55d0183`. El primer avance de alimentación y sanidad quedó en `3c8f288` y su anulación en `c2409dd`. El primer avance de producción lechera quedó en `a55020f` y su anulación en `2351055`. Facturación quedó en `3f7a94a`, `e3c0540` y `519e57f`. La conciliación final y evidencias (V13 y §2.12) quedan listas para revisión.
 
+### Ajuste de lotes de ganado y ordeño · 14 de diciembre de 2026
+
+- Separamos las clasificaciones de ganado de los potreros y corrales. Los potreros y corrales conservan cupos, ocupación, alimentación y traslados. En un lote de ganado se pueden clasificar animales de distintas ubicaciones.
+- En Blade, el ordeño nuevo carga por lote las vacas elegibles para la fecha. La API ofrece la misma consulta. Solo se capturan los litros por vaca. Se mantienen las validaciones de animales activos, duplicados del mismo turno y conservación de detalles confirmados.
+- La migración 09 se validó primero en `bovicontrol_testing` y se aplicó en `bovicontrol_demo`. En la demo se conservaron los conteos de 28 tablas preexistentes, incluidas las 29 entregas de leche. Conserva los vínculos físicos de ordeños anteriores. La clasificación del nuevo ordeño se toma de los miembros actuales y no reconstruye pertenencia histórica. La aplicación debe ejecutar la migración en el destino que vaya a usar antes de abrir los formularios nuevos.
+- PHPUnit pasó 99 pruebas y 1638 aserciones. Newman de producción lechera pasó 36 solicitudes y 91 aserciones con rollback. Se actualizaron aserciones de presentación de hato, bodega y leche a los dos decimales que introdujo el diseño en `b8d607b`. Los datos de dominio conservan sus precisiones originales.
+- Sigue separar la entrega semanal del ordeño y los circuitos de facturación de leche y ganado. La regla de sábado a viernes y el sábado de cierre quedaron especificados en el plan para revisión.
+
 ### Conciliación final y cierre (V13 y §2.12)
 
 - [ConciliacionFinalTest](../tests/Feature/ConciliacionFinalTest.php) ejecutó un flujo integral (hato, lotes, bodega, alimentación, producción lechera y facturación con cobros, reversos, anulación, retorno físico y reventa) comprobando cero descuadres en inventario, leche, animales vendidos, cabecera de facturas y pagos netos.

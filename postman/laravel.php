@@ -31,7 +31,7 @@ function conteos(): array
         'propositos_productivos', 'animales', 'lotes', 'historial_lotes', 'roles', 'unidades_medida',
         'categorias_insumos', 'insumos', 'movimientos_inventario', 'tipos_eventos_sanitarios',
         'bitacoras_alimentacion', 'detalles_alimentacion', 'bitacoras_sanidad', 'detalles_sanidad',
-        'entregas_leche', 'detalles_entregas_leche',
+        'lotes_ganado', 'lote_ganado_animal', 'entregas_leche', 'detalles_entregas_leche',
         'clientes', 'productos', 'metodos_pago', 'series_facturacion', 'facturas', 'detalles_facturas', 'pagos_facturas',
         'migrations'];
 
