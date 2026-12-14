@@ -16,7 +16,13 @@ Se validaron la instalación basal (`8b61485`), el acceso web con auditoría (`0
 
 Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores separados y una sola implementación de las reglas de negocio. La web conserva sesiones y CSRF. La API usará Bearer bajo `/api/v1/`. Eloquent, Form Requests, Policies, consultas y servicios serán comunes. Blade y los API Resources determinarán la presentación.
 
-**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`. Autenticación compartida, auditoría multicanal y revocación validadas a nivel de servicios. El siguiente avance es 9a del [plan de API](API.md). La única ruta de API publicada sigue siendo `GET /api/v1`.
+**Punto de revisión actual.** Infraestructura REST y Sanctum en `6e26081`, servicios compartidos en `baa1af7` y endpoints de autenticación verificados. El siguiente avance es 9b del [plan de API](API.md).
+
+### API de autenticación · etapa 9a
+
+- Se habilitaron `POST /api/v1/login`, `GET /api/v1/me` y `POST /api/v1/logout`. El controlador API delega en Autenticacion. UserResource delimita el perfil. El login web y API solo acepta credenciales en el cuerpo de la solicitud.
+- El 13 de diciembre pasaron Pint y PHPUnit con 36 pruebas y 457 aserciones. Se verificaron las cuatro rutas API y sus middleware con `route:list --path=api -vv`. Las pruebas HTTP usan los endpoints de autenticación reales, incluido el rechazo de tokens revocados, caducados, inválidos y de sesiones web sin Bearer. Se verificaron los límites y su recuperación, los campos de respuesta y la auditoría.
+- El esquema verificado fue `bovicontrol_testing`. Se conservaron ocho migraciones, tres roles, cinco unidades y cero usuarios, tokens, auditorías y registros del hato. No se ejecutaron migraciones. La prueba de cambio de contraseña sigue usando una ruta temporal hasta 9b. Queda pendiente la evidencia en Postman de la etapa 11.
 
 ### Autenticación, auditoría y revocación · etapas 6–8
 
@@ -25,7 +31,7 @@ Desde el 12 de diciembre, cada módulo combina dos interfaces con controladores 
 - El 13 de diciembre PHPUnit pasó 34 pruebas con 507 aserciones. Se comprobaron los tres orígenes, intentos de suplantar datos de auditoría, expiración, cierre individual, revocación por cada causa, conservación de tokens ajenos y reversión ante fallos de auditoría. Se intercaló una desactivación y reactivación entre la lectura y el bloqueo en una misma conexión. Queda por comprobar la concurrencia con conexiones independientes.
 - Antes y después de la suite se observaron ocho migraciones, tres roles, cinco unidades y cero usuarios, tokens, auditorías y registros del hato. No se modificaron las referencias ni las migraciones existentes.
 
-Los avances web existentes permanecen válidos. Para cerrar acceso y hato con los [criterios nuevos](IMPLEMENTACION.md) faltan los endpoints, el CRUD pendiente de animales y catálogos, las pruebas de ambos canales y la colección. Potreros y lotes esperan ese cierre.
+Los avances web existentes permanecen válidos. Para cerrar acceso y hato con los [criterios nuevos](IMPLEMENTACION.md) faltan usuarios y roles en API, el CRUD pendiente de animales y catálogos, sus pruebas en ambos canales y la colección. Potreros y lotes esperan ese cierre.
 
 ### Infraestructura REST y Sanctum · etapas 4–5
 

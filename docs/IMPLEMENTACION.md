@@ -1,8 +1,8 @@
 # Plan de implementación
 
-## Tarea vigente · 9a · endpoints de autenticación
+## Tarea vigente · 9b · usuarios y roles
 
-La decisión del 12 de diciembre de 2026 exige entregar cada módulo en Blade SSR y API REST. Las etapas 4–8 están verificadas a nivel de infraestructura y servicios. Tras revisar el avance, publicar `POST /api/v1/login`, `GET /api/v1/me` y `POST /api/v1/logout` según el [contrato 9a](API.md). Reutilizar Autenticacion, LoginRequest y el grupo privado. Sustituir los dobles de rutas de prueba por los endpoints publicados donde corresponda. No avanzar a potreros mientras falten los entregables anteriores.
+La decisión del 12 de diciembre de 2026 exige entregar cada módulo en Blade SSR y API REST. Tras revisar 9a, continuar con consultas y administración de usuarios, roles y cambio de contraseña en ambos canales según el [plan de API](API.md). Reutilizar Acceso, Policies y validaciones. Probar permisos por rol, protección del último administrador y revocación desde las interfaces reales. Sustituir la ruta temporal de cambio de clave en las pruebas. No avanzar a potreros mientras falten los entregables anteriores.
 
 Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas de aceptación y resultado esperado. Al terminar un avance, registrar resultados y pendientes y proponer un commit independiente para que el usuario lo realice. La revisión documental y las entregas parciales no equivalen al cierre del módulo.
 
@@ -11,7 +11,7 @@ Antes de cada etapa presentar objetivo, archivos, dependencias, riesgos, pruebas
 | 1–3 | Revisar hato, probar en MySQL de pruebas y presentar resultados | Cumplido en `bb3f2b3`, ya registrado por el usuario. [Resultados](PROYECTO.md) |
 | 4–5 | Incorporar Sanctum y registrar `/api/v1/` | Cumplido en pruebas. Sanctum 4.5.0, migración 08, versión pública, contrato JSON y suite de 24 pruebas aprobada |
 | 6–8 | Compartir autenticación, corregir origen y revocar tokens | Validado con rutas temporales y 34 pruebas de la suite. [Resultados y alcance](PROYECTO.md) |
-| 9a | Publicar login, perfil y logout | Probar Bearer real, errores, límites y V03 en lo aplicable |
+| 9a | Publicar login, perfil y logout | Cumplido. Flujo HTTP con Bearer real, expiración, errores, límites y auditoría. V03 continúa en 9b |
 | 9b | Usuarios y roles | Verificar paridad con permisos web, protección del último administrador y V03 completo |
 | 10 | Completar CRUD de animales y catálogos en ambos canales | Validar trazabilidad, edición de genealogía sin ciclos, búsqueda, filtros y paginación |
 | 11 | Consolidar la colección inicial de Postman | Importar y ejecutar los casos documentados de acceso, usuarios, roles y hato sin secretos exportados |

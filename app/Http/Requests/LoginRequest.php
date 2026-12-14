@@ -6,6 +6,12 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class LoginRequest extends FormRequest
 {
+    public function validationData(): array
+    {
+        // Las credenciales solo se admiten en el cuerpo del POST.
+        return $this->getInputSource()->all();
+    }
+
     public function rules(): array
     {
         return [

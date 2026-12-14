@@ -3,13 +3,10 @@
 namespace Tests\Feature;
 
 use App\Http\Requests\CambiarClaveRequest;
-use App\Http\Requests\LoginRequest;
 use App\Models\Rol;
 use App\Models\User;
 use App\Services\Acceso;
 use App\Services\Auditoria;
-use App\Services\Autenticacion;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -24,7 +21,7 @@ class AutenticacionTest extends TestCase
 
     private string $clave;
 
-    private const URL = '/api/v1/prueba-acceso';
+    private const CLAVE = '/api/v1/prueba-clave';
 
     protected function setUp(): void
     {
@@ -35,21 +32,11 @@ class AutenticacionTest extends TestCase
         $this->clave = Str::random(24);
         $this->usuario = User::factory()->create(['password' => $this->clave]);
 
-        Route::middleware('api')->post(self::URL, function (LoginRequest $request, Autenticacion $auth) {
-            return ['token' => $auth->emitirToken($request->validated())->plainTextToken];
-        });
-        Route::middleware(['api', 'api.privada'])->group(function () {
-            Route::get(self::URL, fn () => response()->noContent());
-            Route::delete(self::URL, function (Request $request, Autenticacion $auth) {
-                $auth->cerrarToken($request->user());
+        // El cambio de contraseña se publicará en 9b.
+        Route::middleware(['api', 'api.privada'])->patch(self::CLAVE, function (CambiarClaveRequest $request, Acceso $acceso) {
+            $acceso->cambiarClave($request->user(), $request->validated());
 
-                return response()->noContent();
-            });
-            Route::patch(self::URL, function (CambiarClaveRequest $request, Acceso $acceso) {
-                $acceso->cambiarClave($request->user(), $request->validated());
-
-                return response()->noContent();
-            });
+            return response()->noContent();
         });
     }
 
@@ -60,7 +47,42 @@ class AutenticacionTest extends TestCase
 
     private function emitir(): string
     {
-        return $this->postJson(self::URL, $this->credenciales())->assertOk()->json('token');
+        return $this->postJson('/api/v1/login', $this->credenciales())->assertOk()->json('data.token');
+    }
+
+    public function test_login_y_perfil_comparten_campos_publicos_sin_exponer_secretos(): void
+    {
+        $this->freezeSecond();
+        $perfil = [
+            'id' => $this->usuario->id,
+            'name' => $this->usuario->name,
+            'username' => $this->usuario->username,
+            'rol' => ['codigo' => 'operador', 'nombre' => $this->usuario->rol->nombre],
+        ];
+        $login = $this->postJson('/api/v1/login', $this->credenciales())
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertCookieMissing(config('session.cookie'));
+        $token = $login->json('data.token');
+        $this->assertNotEmpty($token);
+        $login->assertExactJson(['data' => [
+            'token' => $token, 'token_type' => 'Bearer',
+            'expires_at' => now()->addHours(2)->toISOString(), 'user' => $perfil,
+        ]]);
+
+        $this->withToken($token)->get('/api/v1/me?user_id=999')
+            ->assertOk()->assertExactJson(['data' => $perfil])
+            ->assertHeader('Cache-Control', 'no-store, private');
+        Auth::forgetGuards();
+        $this->post('/api/v1/logout', ['user_id' => 999])->assertNoContent();
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
+    public function test_login_exige_credenciales_en_el_cuerpo_y_logout_exige_token(): void
+    {
+        $this->post('/api/v1/login?username=ignorado&password=ignorado')
+            ->assertUnprocessable()->assertJsonValidationErrors(['username', 'password']);
+        $this->post('/api/v1/logout')->assertUnauthorized();
+        $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
     public function test_auditoria_usa_el_grupo_de_ruta_y_datos_del_servidor(): void
@@ -69,7 +91,7 @@ class AutenticacionTest extends TestCase
         $this->withHeaders(['X-Origen' => 'SISTEMA', 'X-Operacion-Id' => $falso['operacion_id']]);
         $this->post('/login', $this->credenciales() + $falso)->assertRedirect('/inicio');
         $this->assertDatabaseCount('personal_access_tokens', 0);
-        $token = $this->postJson(self::URL, $this->credenciales() + $falso)->assertOk()->json('token');
+        $token = $this->postJson('/api/v1/login', $this->credenciales() + $falso)->assertOk()->json('data.token');
         $eventos = DB::table('auditorias')->orderBy('id')->get();
         $this->assertSame(['WEB', 'API'], $eventos->pluck('origen')->all());
         foreach ($eventos as $evento) {
@@ -91,27 +113,28 @@ class AutenticacionTest extends TestCase
         $dos = $this->emitir();
         $this->assertNotNull($this->usuario->fresh()->ultimo_acceso_at);
         $this->assertTrue($this->usuario->tokens()->first()->expires_at->equalTo(now()->addHours(2)));
-        $this->withToken($uno)->deleteJson(self::URL)->assertNoContent();
+        $this->withToken($uno)->postJson('/api/v1/logout')->assertNoContent();
         $this->assertDatabaseHas('auditorias', ['accion' => 'LOGOUT', 'origen' => 'API', 'user_id' => $this->usuario->id]);
         Auth::forgetGuards();
-        $this->withToken($uno)->getJson(self::URL)->assertUnauthorized();
+        $this->withToken($uno)->getJson('/api/v1/me')->assertUnauthorized();
+        $this->postJson('/api/v1/logout')->assertUnauthorized();
         $this->travel(7199)->seconds();
-        $this->withToken($dos)->getJson(self::URL)->assertNoContent();
+        $this->withToken($dos)->getJson('/api/v1/me')->assertOk();
         Auth::forgetGuards();
         $this->travel(1)->second();
-        $this->getJson(self::URL)->assertUnauthorized();
+        $this->getJson('/api/v1/me')->assertUnauthorized();
     }
 
     public function test_ingresos_denegados_son_genericos_y_auditados(): void
     {
-        $this->postJson(self::URL, ['password' => Str::random(24)] + $this->credenciales())->assertUnauthorized();
+        $this->postJson('/api/v1/login', ['password' => Str::random(24)] + $this->credenciales())->assertUnauthorized();
         $this->usuario->estado = false;
         $this->usuario->save();
-        $this->postJson(self::URL, $this->credenciales())->assertUnauthorized();
+        $this->postJson('/api/v1/login', $this->credenciales())->assertUnauthorized();
         $this->usuario->estado = true;
         $this->usuario->save();
         $this->usuario->rol()->update(['estado' => 0]);
-        $this->postJson(self::URL, $this->credenciales())->assertUnauthorized();
+        $this->postJson('/api/v1/login', $this->credenciales())->assertUnauthorized();
         $this->assertNull($this->usuario->fresh()->ultimo_acceso_at);
         $this->assertDatabaseCount('personal_access_tokens', 0);
         $this->assertSame(3, DB::table('auditorias')->where(['origen' => 'API', 'accion' => 'LOGIN_FALLIDO'])->whereNull('user_id')->count());
@@ -132,12 +155,12 @@ class AutenticacionTest extends TestCase
         $acceso = app(Acceso::class);
         if ($causa === 'clave') {
             $nueva = Str::random(24);
-            $this->withToken($tokens[0])->patchJson(self::URL, [
+            $this->withToken($tokens[0])->patchJson(self::CLAVE, [
                 'current_password' => $this->clave, 'password' => $nueva, 'password_confirmation' => $nueva,
             ])->assertNoContent();
             $this->assertTrue(Hash::check($nueva, $this->usuario->fresh()->password));
             $this->assertDatabaseHas('auditorias', ['accion' => 'CAMBIO_CLAVE', 'origen' => 'API', 'valores_nuevos' => null, 'valores_anteriores' => null]);
-            $this->postJson(self::URL, $this->credenciales())->assertUnauthorized();
+            $this->postJson('/api/v1/login', $this->credenciales())->assertUnauthorized();
         } elseif ($causa === 'rol') {
             $acceso->actualizar($admin, $this->usuario, ['rol_id' => Rol::where('codigo', 'facturador')->sole()->id, 'estado' => 1]);
         } else {
@@ -150,16 +173,16 @@ class AutenticacionTest extends TestCase
         $this->get('/inicio')->assertRedirect('/');
         foreach ($tokens as $token) {
             Auth::forgetGuards();
-            $this->withToken($token)->getJson(self::URL)->assertUnauthorized();
+            $this->withToken($token)->getJson('/api/v1/me')->assertUnauthorized();
         }
         Auth::forgetGuards();
-        $this->withToken($ajeno)->getJson(self::URL)->assertNoContent();
+        $this->withToken($ajeno)->getJson('/api/v1/me')->assertOk();
     }
 
     public function test_clave_actual_incorrecta_no_revoca_ni_modifica(): void
     {
         $nueva = Str::random(24);
-        $this->withToken($this->emitir())->patchJson(self::URL, [
+        $this->withToken($this->emitir())->patchJson(self::CLAVE, [
             'current_password' => Str::random(24), 'password' => $nueva, 'password_confirmation' => $nueva,
         ])->assertUnprocessable()->assertJsonValidationErrors('current_password');
         $this->assertSame($this->usuario->password, $this->usuario->fresh()->password);
@@ -184,7 +207,7 @@ class AutenticacionTest extends TestCase
             }
         });
 
-        $this->postJson(self::URL, $this->credenciales())->assertUnauthorized();
+        $this->postJson('/api/v1/login', $this->credenciales())->assertUnauthorized();
         $this->assertFalse($pendiente);
         $this->assertTrue($this->usuario->fresh()->habilitado());
         $this->assertDatabaseCount('personal_access_tokens', 0);
@@ -195,7 +218,7 @@ class AutenticacionTest extends TestCase
     public function test_fallo_de_auditoria_revierte_la_emision(): void
     {
         $this->mock(Auditoria::class)->shouldReceive('registrar')->once()->andThrow(new \RuntimeException('Fallo simulado'));
-        $this->postJson(self::URL, $this->credenciales())->assertServerError();
+        $this->postJson('/api/v1/login', $this->credenciales())->assertServerError();
         $this->assertNull($this->usuario->fresh()->ultimo_acceso_at);
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
@@ -205,12 +228,12 @@ class AutenticacionTest extends TestCase
         $token = $this->emitir();
         $nueva = Str::random(24);
         $this->mock(Auditoria::class)->shouldReceive('registrar')->once()->andThrow(new \RuntimeException('Fallo simulado'));
-        $this->withToken($token)->patchJson(self::URL, [
+        $this->withToken($token)->patchJson(self::CLAVE, [
             'current_password' => $this->clave, 'password' => $nueva, 'password_confirmation' => $nueva,
         ])->assertServerError();
         $this->assertSame($this->usuario->password, $this->usuario->fresh()->password);
         $this->assertSame($this->usuario->firmaAcceso(), $this->usuario->fresh()->firmaAcceso());
         Auth::forgetGuards();
-        $this->getJson(self::URL)->assertNoContent();
+        $this->getJson('/api/v1/me')->assertOk();
     }
 }

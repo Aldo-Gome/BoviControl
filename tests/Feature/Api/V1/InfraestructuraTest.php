@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 class InfraestructuraTest extends TestCase
 {
-    private const PRIVADA = '/api/v1/prueba';
+    private const PRIVADA = '/api/v1/me';
 
     protected function setUp(): void
     {
@@ -19,10 +19,6 @@ class InfraestructuraTest extends TestCase
         $this->assertSame('bovicontrol_testing', DB::selectOne('SELECT DATABASE() AS destino')->destino);
         DB::beginTransaction();
         $this->beforeApplicationDestroyed(fn () => DB::rollBack());
-
-        // Rutas efímeras para probar la infraestructura antes de publicar los casos de negocio.
-        Route::middleware(['api', 'api.privada'])->get(self::PRIVADA, fn () => response()->noContent());
-        Route::middleware(['api', 'throttle:api-login'])->post('/api/v1/limite', fn () => response()->noContent());
     }
 
     private function usuario(): User
@@ -49,9 +45,8 @@ class InfraestructuraTest extends TestCase
     public function test_contrato_de_errores_no_expone_detalles_internos(): void
     {
         config(['app.debug' => true]);
-        Route::middleware('api')->post('/api/v1/validar', fn () => request()->validate(['nombre' => 'required']));
-        $this->post('/api/v1/validar')->assertUnprocessable()
-            ->assertJsonStructure(['message', 'errors' => ['nombre']]);
+        $this->post('/api/v1/login')->assertUnprocessable()
+            ->assertJsonStructure(['message', 'errors' => ['username', 'password']]);
 
         foreach ([403, 409, 500] as $status) {
             $uri = '/api/v1/error/'.$status;
@@ -68,7 +63,7 @@ class InfraestructuraTest extends TestCase
         $this->assertSame(hash('sha256', explode('|', $token->plainTextToken, 2)[1]), $token->accessToken->fresh()->token);
         $this->withToken($token->plainTextToken);
         $this->travel(7199)->seconds();
-        $this->get(self::PRIVADA)->assertNoContent();
+        $this->get(self::PRIVADA)->assertOk();
         Auth::forgetGuards();
         $this->travel(1)->second();
         $this->get(self::PRIVADA)->assertUnauthorized();
@@ -91,11 +86,11 @@ class InfraestructuraTest extends TestCase
     public function test_limite_de_login_por_ip_y_recuperacion(): void
     {
         for ($i = 0; $i < 6; $i++) {
-            $this->post('/api/v1/limite')->assertNoContent();
+            $this->post('/api/v1/login')->assertUnprocessable();
         }
-        $this->post('/api/v1/limite')->assertTooManyRequests()->assertHeader('Retry-After')->assertJsonStructure(['message']);
+        $this->post('/api/v1/login')->assertTooManyRequests()->assertHeader('Retry-After')->assertJsonStructure(['message']);
         $this->travel(61)->seconds();
-        $this->post('/api/v1/limite')->assertNoContent();
+        $this->post('/api/v1/login')->assertUnprocessable();
     }
 
     public function test_limite_protegido_compartido_entre_tokens_del_mismo_usuario(): void
@@ -103,11 +98,14 @@ class InfraestructuraTest extends TestCase
         $user = $this->usuario();
         $this->withToken($user->createToken('uno')->plainTextToken);
         for ($i = 0; $i < 60; $i++) {
-            $this->get(self::PRIVADA)->assertNoContent();
+            $this->get(self::PRIVADA)->assertOk();
         }
         Auth::forgetGuards();
-        $this->withToken($user->createToken('dos')->plainTextToken)->get(self::PRIVADA)->assertTooManyRequests();
+        $this->withToken($user->createToken('dos')->plainTextToken)->post('/api/v1/logout')->assertTooManyRequests();
         Auth::forgetGuards();
-        $this->withToken($this->usuario()->createToken('otro')->plainTextToken)->get(self::PRIVADA)->assertNoContent();
+        $this->travel(61)->seconds();
+        $this->get(self::PRIVADA)->assertOk();
+        Auth::forgetGuards();
+        $this->withToken($this->usuario()->createToken('otro')->plainTextToken)->get(self::PRIVADA)->assertOk();
     }
 }

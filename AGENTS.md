@@ -22,6 +22,7 @@ BoviControl es un proyecto nuevo de gestión ganadera y facturación académica 
 - Separar controladores web y API. Compartir Eloquent, relaciones, Form Requests, Policies, consultas complejas, cálculos y servicios transaccionales. Extraer solo lo necesario. Devolver desde las escrituras los resultados que consumen Blade y los API Resources.
 - Consultar el [contrato de API y Sanctum](docs/API.md) y `tests/Feature/Api/V1/InfraestructuraTest.php`. Agregar las rutas en el grupo `v1` de `routes/api.php`. Usar `throttle:api-login` para login y `api.privada` más Policies en rutas protegidas. Mantener tokens de dos horas, límites de 6 solicitudes de login y 60 protegidas por minuto, revocación efectiva y JSON uniforme. Registrar desde el servidor el origen WEB, API o SISTEMA. Excluir secretos de Git, registros, auditoría y exportaciones.
 - Mantener por módulo pruebas web y API y la colección `BoviControl API - ISC305`. Al revisar un avance, distinguir entre código ya probado, trabajo planificado y requisitos académicos pendientes de cotejo.
+- Usar `app/Http/Controllers/Api/V1/AutenticacionController.php` y `app/Http/Resources/UserResource.php` como referencia del contrato JSON. Exponer solo campos autorizados por operación. El token en claro se entrega únicamente en el login. Validar el flujo con las rutas publicadas.
 
 ## Referencias incluidas
 
